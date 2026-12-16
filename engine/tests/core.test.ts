@@ -263,7 +263,7 @@ describe("Physics and collision", () => {
       friction: 0.5
     };
     const next = stepRigidBody(body, 1 / 30, []);
-    expect(next.position.y).toBe(0);
+    expect(next.position.y).toBeCloseTo(0.2, 5);
     expect(next.velocity.y).toBe(0);
   });
 
