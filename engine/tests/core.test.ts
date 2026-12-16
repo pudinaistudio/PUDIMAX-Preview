@@ -221,3 +221,63 @@ describe("Scene asset library", () => {
     expect(() => parseProject(JSON.stringify(invalid))).toThrow();
   });
 });
+
+
+import { resolveKinematicPosition, stepRigidBody, type Aabb } from "../src/core/physics";
+
+describe("Physics and collision", () => {
+  const table: Aabb = {
+    min: { x: -0.6, y: 0.74, z: -0.375 },
+    max: { x: 0.6, y: 0.86, z: 0.375 }
+  };
+  const characterHalf = { x: 0.35, y: 0.9, z: 0.35 };
+
+  it("stops a character at a table instead of allowing pass-through", () => {
+    const resolved = resolveKinematicPosition(
+      { x: -1.35, y: 0, z: 0 },
+      { x: 1.35, y: 0, z: 0 },
+      characterHalf,
+      [table]
+    );
+    expect(resolved.x).toBeCloseTo(-0.95, 5);
+    expect(resolved.y).toBe(0);
+  });
+
+  it("keeps a character grounded and allows motion away from a collider", () => {
+    const resolved = resolveKinematicPosition(
+      { x: -0.95, y: 0, z: 0 },
+      { x: -1.5, y: -2, z: 0 },
+      characterHalf,
+      [table]
+    );
+    expect(resolved.x).toBe(-1.5);
+    expect(resolved.y).toBe(0);
+  });
+
+  it("applies gravity and resolves a falling body against the ground", () => {
+    const body = {
+      position: { x: 0, y: 0.05, z: 0 },
+      velocity: { x: 0, y: -1, z: 0 },
+      halfExtents: { x: 0.2, y: 0.2, z: 0.2 },
+      restitution: 0,
+      friction: 0.5
+    };
+    const next = stepRigidBody(body, 1 / 30, []);
+    expect(next.position.y).toBe(0);
+    expect(next.velocity.y).toBe(0);
+  });
+
+  it("does not tunnel through a wall during a large keyframe move", () => {
+    const wall: Aabb = {
+      min: { x: 0, y: 0, z: -2 },
+      max: { x: 0.2, y: 3, z: 2 }
+    };
+    const resolved = resolveKinematicPosition(
+      { x: -2, y: 0, z: 0 },
+      { x: 2, y: 0, z: 0 },
+      characterHalf,
+      [wall]
+    );
+    expect(resolved.x).toBeCloseTo(-0.35, 5);
+  });
+});
