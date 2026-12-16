@@ -5,6 +5,7 @@ import { addAssetInstance, BUILTIN_ASSETS, createLivingRoomSet, getAssetDefiniti
 import { addCharacterProfile, createCharacterProfile } from "./core/character-library";
 import { addKeyframe, sampleVector3AtFrame } from "./core/timeline";
 import { resolveKinematicPosition, type Aabb } from "./core/physics";
+import { createHumanoidRig } from "./core/humanoid-rig";
 import { loadProject, parseProject, saveProject, serializeProject } from "./core/project";
 import type { AnimationProject, Vector3 } from "./core/types";
 import "./style.css";
@@ -82,7 +83,7 @@ app.innerHTML = `
       </div>
     </section>
   </main>
-  <footer>Physics awal: gravitasi lantai dan tabrakan AABB karakter terhadap objek statis. Mannequin sementara; model final Elsa, rigging, lip sync, dan simulasi benda kompleks belum diimplementasikan.</footer>
+  <footer>Physics awal: gravitasi lantai dan tabrakan AABB karakter terhadap objek statis. Rig humanoid prosedural sementara dengan kepala, badan, dua lengan, dua kaki, dan ayunan langkah dasar. Model final Elsa, facial rig, lip sync, dan simulasi benda kompleks belum diimplementasikan.</footer>
 `;
 
 const viewport = document.querySelector<HTMLDivElement>("#viewport")!;
@@ -102,13 +103,8 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStanda
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.03;
 scene.add(floor);
-const placeholder = new THREE.Group();
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.8, 4, 8), new THREE.MeshStandardMaterial({ color: 0x8b6b9e }));
-body.position.y = 0.85;
-placeholder.add(body);
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), new THREE.MeshStandardMaterial({ color: 0xc99575 }));
-head.position.y = 1.55;
-placeholder.add(head);
+const humanoidRig = createHumanoidRig();
+const placeholder = humanoidRig.root;
 scene.add(placeholder);
 const objectNodes = new Map<string, THREE.Group>();
 
@@ -207,6 +203,15 @@ function applyFrame(nextFrame: number) {
     target.position.set(safePosition.x, safePosition.y, safePosition.z);
     target.rotation.set(rotation.x, rotation.y, rotation.z);
     target.scale.set(scale.x, scale.y, scale.z);
+    if (entity.kind === "character" && target === placeholder) {
+      const moving = project.timeline.keyframes.some((key) => key.entityId === entity.id && key.property === "position");
+      const gait = moving ? Math.sin((frame / project.timeline.fps) * Math.PI * 5) * 0.48 : 0;
+      humanoidRig.leftArm.rotation.z = gait * 0.7;
+      humanoidRig.rightArm.rotation.z = -gait * 0.7;
+      humanoidRig.leftLeg.rotation.z = -gait;
+      humanoidRig.rightLeg.rotation.z = gait;
+      humanoidRig.head.rotation.y = Math.sin(frame / project.timeline.fps * 1.8) * 0.035;
+    }
   }
   scrubber.value = String(Math.round(frame));
   $("#frame-label").textContent = `Frame ${Math.floor(frame)} / ${project.timeline.durationFrames}`;
@@ -433,7 +438,7 @@ $("#prepare-video-test").addEventListener("click", () => {
     frame = 0;
     refresh();
     $("#video-status").textContent = "Scene uji siap: Elsa berjalan menuju meja. Tabrakan dan gravitasi lantai aktif. Tekan Rekam video WebM.";
-    $("#feedback").textContent = "Scene uji disiapkan otomatis. Ini masih mannequin sementara, bukan model Elsa final.";
+    $("#feedback").textContent = "Scene uji disiapkan otomatis. Rig humanoid sementara aktif; model visual Elsa final belum dipasang.";
   } catch (error) {
     $("#video-status").textContent = error instanceof Error ? error.message : "Scene uji gagal disiapkan.";
   }
