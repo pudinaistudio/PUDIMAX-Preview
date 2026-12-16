@@ -4,6 +4,7 @@ import { addEntity } from "./core/scene";
 import { addAssetInstance, BUILTIN_ASSETS, createLivingRoomSet, getAssetDefinition } from "./core/asset-library";
 import { addCharacterProfile, createCharacterProfile } from "./core/character-library";
 import { addKeyframe, sampleVector3AtFrame } from "./core/timeline";
+import { resolveKinematicPosition, type Aabb } from "./core/physics";
 import { loadProject, parseProject, saveProject, serializeProject } from "./core/project";
 import type { AnimationProject, Vector3 } from "./core/types";
 import "./style.css";
@@ -81,7 +82,7 @@ app.innerHTML = `
       </div>
     </section>
   </main>
-  <footer>Playback mengevaluasi keyframe transform pada mannequin sementara. Model final Elsa, rigging, lip sync, dan render video belum diimplementasikan.</footer>
+  <footer>Physics awal: gravitasi lantai dan tabrakan AABB karakter terhadap objek statis. Mannequin sementara; model final Elsa, rigging, lip sync, dan simulasi benda kompleks belum diimplementasikan.</footer>
 `;
 
 const viewport = document.querySelector<HTMLDivElement>("#viewport")!;
@@ -178,6 +179,20 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera));
 const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
 const scrubber = $("#frame-scrubber") as HTMLInputElement;
 
+function getStaticColliders(): Aabb[] {
+  return project.scene.entities.flatMap((entity) => {
+    if (entity.kind !== "object" || !entity.assetId || entity.assetId === "room-floor") return [];
+    const asset = getAssetDefinition(entity.assetId);
+    if (!asset) return [];
+    let size = { x: asset.size.x * entity.scale.x, y: asset.size.y * entity.scale.y, z: asset.size.z * entity.scale.z };
+    if (Math.abs(Math.sin(entity.rotation.y)) > 0.7) size = { ...size, x: size.z, z: size.x };
+    return [{
+      min: { x: entity.position.x - size.x / 2, y: entity.position.y - size.y / 2, z: entity.position.z - size.z / 2 },
+      max: { x: entity.position.x + size.x / 2, y: entity.position.y + size.y / 2, z: entity.position.z + size.z / 2 }
+    }];
+  });
+}
+const CHARACTER_HALF_EXTENTS = { x: 0.35, y: 0.9, z: 0.35 };
 function applyFrame(nextFrame: number) {
   frame = Math.max(0, Math.min(project.timeline.durationFrames, nextFrame));
   const entity = project.scene.entities.find((item) => item.id === selectedEntityId) ?? project.scene.entities[0];
@@ -186,7 +201,10 @@ function applyFrame(nextFrame: number) {
     const rotation = sampleVector3AtFrame(project.timeline, entity.id, "rotation", frame) ?? entity.rotation;
     const scale = sampleVector3AtFrame(project.timeline, entity.id, "scale", frame) ?? entity.scale;
     const target = objectNodes.get(entity.id) ?? placeholder;
-    target.position.set(position.x, position.y, position.z);
+    const safePosition = entity.kind === "character"
+      ? resolveKinematicPosition(entity.position, position, CHARACTER_HALF_EXTENTS, getStaticColliders(), 0)
+      : position;
+    target.position.set(safePosition.x, safePosition.y, safePosition.z);
     target.rotation.set(rotation.x, rotation.y, rotation.z);
     target.scale.set(scale.x, scale.y, scale.z);
   }
@@ -397,24 +415,24 @@ $("#prepare-video-test").addEventListener("click", () => {
     if (!scene.entities.some((entity) => entity.assetId === "room-floor")) {
       scene = createLivingRoomSet(scene);
     }
-    const elsa = scene.entities.find((entity) => entity.kind === "character" && entity.characterId === "elsa")
-      ?? scene.entities.find((entity) => entity.kind === "character");
+    let physicsScene = scene;
+    const elsa = physicsScene.entities.find((entity) => entity.kind === "character" && entity.characterId === "elsa")
+      ?? physicsScene.entities.find((entity) => entity.kind === "character");
     if (!elsa) throw new Error("Karakter Elsa tidak ditemukan di scene.");
+    // Begin outside the table and walk toward it; the collider must stop pass-through.
+    physicsScene = { ...physicsScene, entities: physicsScene.entities.map((entity) => entity.id === elsa.id
+      ? { ...entity, position: { x: -1.35, y: 0, z: 0 } } : entity) };
+    const groundedElsa = physicsScene.entities.find((entity) => entity.id === elsa.id)!;
     const endFrame = project.timeline.durationFrames;
     let timeline = project.timeline;
-    timeline = addKeyframe(timeline, {
-      entityId: elsa.id, frame: 0, property: "position", value: { ...elsa.position }
-    });
-    timeline = addKeyframe(timeline, {
-      entityId: elsa.id, frame: endFrame, property: "position",
-      value: { x: elsa.position.x + 0.45, y: elsa.position.y, z: elsa.position.z }
-    });
-    project = { ...project, scene, timeline };
+    timeline = addKeyframe(timeline, { entityId: groundedElsa.id, frame: 0, property: "position", value: { ...groundedElsa.position } });
+    timeline = addKeyframe(timeline, { entityId: groundedElsa.id, frame: endFrame, property: "position", value: { x: 1.35, y: 0, z: 0 } });
+    project = { ...project, scene: physicsScene, timeline };
     selectedEntityId = elsa.id;
     stopPlayback();
     frame = 0;
     refresh();
-    $("#video-status").textContent = "Scene uji siap: Elsa, ruang keluarga prosedural, dan gerakan 2 detik. Tekan Rekam video WebM.";
+    $("#video-status").textContent = "Scene uji siap: Elsa berjalan menuju meja. Tabrakan dan gravitasi lantai aktif. Tekan Rekam video WebM.";
     $("#feedback").textContent = "Scene uji disiapkan otomatis. Ini masih mannequin sementara, bukan model Elsa final.";
   } catch (error) {
     $("#video-status").textContent = error instanceof Error ? error.message : "Scene uji gagal disiapkan.";
