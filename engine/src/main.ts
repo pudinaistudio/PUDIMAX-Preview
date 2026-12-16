@@ -83,7 +83,7 @@ app.innerHTML = `
       </div>
     </section>
   </main>
-  <footer>Physics awal: gravitasi lantai dan tabrakan AABB karakter terhadap objek statis. Rig humanoid prosedural sementara dengan kepala, badan, dua lengan, dua kaki, dan ayunan langkah dasar. Model final Elsa, facial rig, lip sync, dan simulasi benda kompleks belum diimplementasikan.</footer>
+  <footer>Physics awal: gravitasi lantai dan tabrakan AABB karakter terhadap objek statis. Rig humanoid prosedural sementara dengan kepala, badan, sendi bahu/siku/pinggul/lutut, tangan berjari, telapak kaki yang terhubung ke tungkai, dan ayunan langkah dasar. Model final Elsa, facial rig, lip sync, dan simulasi benda kompleks belum diimplementasikan.</footer>
 `;
 
 const viewport = document.querySelector<HTMLDivElement>("#viewport")!;
