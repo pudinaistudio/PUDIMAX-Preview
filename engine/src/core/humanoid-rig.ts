@@ -11,6 +11,13 @@ export interface HumanoidRig {
   head: THREE.Group;
 }
 
+function joint(radius: number, color: number): THREE.Mesh {
+  return new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 12, 10),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.72 })
+  );
+}
+
 function limb(length: number, radius: number, color: number): THREE.Group {
   const pivot = new THREE.Group();
   const mesh = new THREE.Mesh(
@@ -30,7 +37,6 @@ function createHand(skin: number): THREE.Group {
   palm.position.y = -0.73;
   hand.add(palm);
 
-  // Four individually visible fingers, with a shorter thumb angled outward.
   const fingerLengths = [0.13, 0.16, 0.15, 0.12];
   for (let i = 0; i < fingerLengths.length; i++) {
     const finger = new THREE.Mesh(
@@ -41,10 +47,7 @@ function createHand(skin: number): THREE.Group {
     hand.add(finger);
   }
 
-  const thumb = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.023, 0.085, 3, 6),
-    material
-  );
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.085, 3, 6), material);
   thumb.position.set(-0.105, -0.79, 0.025);
   thumb.rotation.z = -0.72;
   hand.add(thumb);
@@ -110,6 +113,12 @@ export function createHumanoidRig(): HumanoidRig {
   leftArm.position.set(-0.37, 1.35, 0);
   const rightArm = limb(0.67, 0.105, skin);
   rightArm.position.set(0.37, 1.35, 0);
+  for (const arm of [leftArm, rightArm]) {
+    arm.add(joint(0.115, skin));
+    const elbow = joint(0.09, skin);
+    elbow.position.y = -0.48;
+    arm.add(elbow);
+  }
   const leftHand = createHand(skin);
   const rightHand = createHand(skin);
   leftHand.position.set(0, -0.67, 0);
@@ -122,16 +131,23 @@ export function createHumanoidRig(): HumanoidRig {
   leftLeg.position.set(-0.16, 0.62, 0);
   const rightLeg = limb(0.72, 0.13, dark);
   rightLeg.position.set(0.16, 0.62, 0);
-  root.add(leftLeg, rightLeg);
-
-  for (const [x, color] of [[-0.16, dark], [0.16, dark]] as const) {
+  for (const leg of [leftLeg, rightLeg]) {
+    const hip = joint(0.14, outfit);
+    leg.add(hip);
+    const knee = joint(0.115, dark);
+    knee.position.y = -0.39;
+    leg.add(knee);
+    const ankle = joint(0.075, dark);
+    ankle.position.y = -0.66;
+    leg.add(ankle);
     const foot = new THREE.Mesh(
       new THREE.BoxGeometry(0.22, 0.12, 0.34),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.8 })
+      new THREE.MeshStandardMaterial({ color: dark, roughness: 0.8 })
     );
-    foot.position.set(x, 0.08, 0.09);
-    root.add(foot);
+    foot.position.set(0, -0.54, 0.09);
+    leg.add(foot);
   }
+  root.add(leftLeg, rightLeg);
 
   return { root, leftArm, rightArm, leftHand, rightHand, leftLeg, rightLeg, head };
 }
