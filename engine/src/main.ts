@@ -6,6 +6,7 @@ import { addCharacterProfile, createCharacterProfile } from "./core/character-li
 import { addKeyframe, sampleVector3AtFrame } from "./core/timeline";
 import { resolveKinematicPosition, type Aabb } from "./core/physics";
 import { createHumanoidRig } from "./core/humanoid-rig";
+import { loadCharacterModel } from "./core/gltf-character";
 import { loadProject, parseProject, saveProject, serializeProject } from "./core/project";
 import type { AnimationProject, Vector3 } from "./core/types";
 import "./style.css";
@@ -40,6 +41,11 @@ app.innerHTML = `
         <label>Gaya karakter<input name="style" required placeholder="Contoh: stylized-3d" /></label>
         <label>Gaya visual<input name="visualStyle" required placeholder="Contoh: 3D anime sinematik" /></label>
         <button type="submit">Buat karakter dan tambahkan ke scene</button>
+      </form>
+      <form id="character-model-form" class="asset-form">
+        <label>Model karakter 3D (.GLB / .GLTF)<input id="character-model-file" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" required /></label>
+        <button type="submit">Pasang model 3D ke karakter terpilih</button>
+        <p id="character-model-status" class="muted" aria-live="polite">Model 3D berkualitas tinggi dapat dipasang di sini. Format GLB mandiri paling disarankan.</p>
       </form>
       <div class="section-head library-heading"><h2>Karakter dalam proyek</h2><span id="character-count" class="muted"></span></div>
       <div id="character-library" class="character-library"></div>
@@ -105,6 +111,10 @@ floor.position.y = -0.03;
 scene.add(floor);
 const humanoidRig = createHumanoidRig();
 const placeholder = humanoidRig.root;
+let activeCharacterVisual: THREE.Object3D = placeholder;
+let characterMixer: THREE.AnimationMixer | null = null;
+let characterAction: THREE.AnimationAction | null = null;
+const animationClock = new THREE.Clock();
 scene.add(placeholder);
 const objectNodes = new Map<string, THREE.Group>();
 
@@ -170,7 +180,11 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 resize();
-renderer.setAnimationLoop(() => renderer.render(scene, camera));
+renderer.setAnimationLoop(() => {
+  const delta = Math.min(animationClock.getDelta(), 0.05);
+  characterMixer?.update(delta);
+  renderer.render(scene, camera);
+});
 
 const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
 const scrubber = $("#frame-scrubber") as HTMLInputElement;
@@ -196,7 +210,7 @@ function applyFrame(nextFrame: number) {
     const position = sampleVector3AtFrame(project.timeline, entity.id, "position", frame) ?? entity.position;
     const rotation = sampleVector3AtFrame(project.timeline, entity.id, "rotation", frame) ?? entity.rotation;
     const scale = sampleVector3AtFrame(project.timeline, entity.id, "scale", frame) ?? entity.scale;
-    const target = objectNodes.get(entity.id) ?? placeholder;
+    const target = entity.kind === "character" ? activeCharacterVisual : objectNodes.get(entity.id) ?? placeholder;
     // Character transforms are measured from the feet; collision uses the body center.
     const safeCenter = entity.kind === "character"
       ? resolveKinematicPosition(
@@ -360,6 +374,50 @@ $("#asset-form").addEventListener("submit", (event) => {
 
 refresh();
 
+const characterModelForm = $("#character-model-form") as HTMLFormElement;
+characterModelForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = $("#character-model-file") as HTMLInputElement;
+  const file = input.files?.[0];
+  const status = $("#character-model-status");
+  if (!file) {
+    status.textContent = "Pilih file GLB atau GLTF terlebih dahulu.";
+    return;
+  }
+  const selectedCharacter = project.scene.entities.find((entity) => entity.id === selectedEntityId && entity.kind === "character")
+    ?? project.scene.entities.find((entity) => entity.kind === "character" && entity.characterId === "elsa")
+    ?? project.scene.entities.find((entity) => entity.kind === "character");
+  if (!selectedCharacter) {
+    status.textContent = "Belum ada karakter di scene. Tambahkan karakter terlebih dahulu.";
+    return;
+  }
+  const submit = characterModelForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  submit.disabled = true;
+  status.textContent = "Memuat model, memeriksa mesh, skeleton, ukuran, dan material…";
+  try {
+    const imported = await loadCharacterModel(file);
+    if (activeCharacterVisual !== placeholder) scene.remove(activeCharacterVisual);
+    activeCharacterVisual = imported.root;
+    scene.add(activeCharacterVisual);
+    characterMixer = imported.animations.length ? new THREE.AnimationMixer(imported.root) : null;
+    characterAction = characterMixer && imported.animations[0]
+      ? characterMixer.clipAction(imported.animations[0])
+      : null;
+    selectedEntityId = selectedCharacter.id;
+    stopPlayback();
+    applyFrame(frame);
+    const rigText = imported.hasSkinnedMesh ? "skeleton/skin terdeteksi" : "mesh statis (belum ada skeleton)";
+    const motionText = imported.animations.length ? imported.animations.length + " klip animasi" : "belum ada klip animasi";
+    status.textContent = "Model terpasang: " + imported.meshCount + " mesh, tinggi dinormalisasi " + imported.height + " m, " + rigText + ", " + motionText + ".";
+    $("#feedback").textContent = "Model 3D berhasil dipasang pada karakter terpilih. Gerakan bawaan model akan mengikuti tombol Putar jika tersedia.";
+    input.value = "";
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : "Model gagal dimuat. Coba file GLB mandiri.";
+  } finally {
+    submit.disabled = false;
+  }
+});
+
 const characterForm = $("#character-form") as HTMLFormElement;
 characterForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -388,6 +446,7 @@ characterForm.addEventListener("submit", (event) => {
 
 function stopPlayback(reset = false) {
   playing = false;
+  characterAction?.stop();
   cancelAnimationFrame(animationRequest);
   if (reset) applyFrame(0);
 }
@@ -411,6 +470,7 @@ $("#play").addEventListener("click", () => {
   if (playing) return;
   if (frame >= project.timeline.durationFrames) applyFrame(0);
   playing = true;
+  characterAction?.reset().play();
   lastTick = 0;
   $("#feedback").textContent = "Timeline sedang diputar.";
   animationRequest = requestAnimationFrame(tick);
