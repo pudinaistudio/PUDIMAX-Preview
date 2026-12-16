@@ -188,7 +188,7 @@ function getStaticColliders(): Aabb[] {
     }];
   });
 }
-const CHARACTER_HALF_EXTENTS = { x: 0.35, y: 0.9, z: 0.35 };
+const CHARACTER_HALF_EXTENTS = { x: 0.35, y: 1.0, z: 0.35 };
 function applyFrame(nextFrame: number) {
   frame = Math.max(0, Math.min(project.timeline.durationFrames, nextFrame));
   const entity = project.scene.entities.find((item) => item.id === selectedEntityId) ?? project.scene.entities[0];
@@ -197,8 +197,18 @@ function applyFrame(nextFrame: number) {
     const rotation = sampleVector3AtFrame(project.timeline, entity.id, "rotation", frame) ?? entity.rotation;
     const scale = sampleVector3AtFrame(project.timeline, entity.id, "scale", frame) ?? entity.scale;
     const target = objectNodes.get(entity.id) ?? placeholder;
+    // Character transforms are measured from the feet; collision uses the body center.
+    const safeCenter = entity.kind === "character"
+      ? resolveKinematicPosition(
+          { ...entity.position, y: entity.position.y + CHARACTER_HALF_EXTENTS.y },
+          { ...position, y: position.y + CHARACTER_HALF_EXTENTS.y },
+          CHARACTER_HALF_EXTENTS,
+          getStaticColliders(),
+          CHARACTER_HALF_EXTENTS.y
+        )
+      : position;
     const safePosition = entity.kind === "character"
-      ? resolveKinematicPosition(entity.position, position, CHARACTER_HALF_EXTENTS, getStaticColliders(), 0)
+      ? { ...safeCenter, y: safeCenter.y - CHARACTER_HALF_EXTENTS.y }
       : position;
     target.position.set(safePosition.x, safePosition.y, safePosition.z);
     target.rotation.set(rotation.x, rotation.y, rotation.z);
@@ -208,6 +218,9 @@ function applyFrame(nextFrame: number) {
       const gait = moving ? Math.sin((frame / project.timeline.fps) * Math.PI * 5) * 0.48 : 0;
       humanoidRig.leftArm.rotation.z = gait * 0.7;
       humanoidRig.rightArm.rotation.z = -gait * 0.7;
+      // Small wrist counter-rotation keeps the hands from looking rigid while walking.
+      humanoidRig.leftHand.rotation.z = -gait * 0.16;
+      humanoidRig.rightHand.rotation.z = gait * 0.16;
       humanoidRig.leftLeg.rotation.z = -gait;
       humanoidRig.rightLeg.rotation.z = gait;
       humanoidRig.head.rotation.y = Math.sin(frame / project.timeline.fps * 1.8) * 0.035;
