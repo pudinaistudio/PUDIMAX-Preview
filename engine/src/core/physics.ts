@@ -81,8 +81,9 @@ export function stepRigidBody(
     y: body.position.y + velocity.y * dt,
     z: body.position.z + velocity.z * dt
   };
-  const resolved = resolveKinematicPosition(body.position, desired, body.halfExtents, colliders, groundY);
-  const hitGround = resolved.y > desired.y && desired.y <= groundY;
+  const bodyGroundY = groundY + body.halfExtents.y;
+  const resolved = resolveKinematicPosition(body.position, desired, body.halfExtents, colliders, bodyGroundY);
+  const hitGround = resolved.y > desired.y && desired.y < bodyGroundY;
   const nextVelocity = { ...velocity };
   if (hitGround) {
     nextVelocity.y = Math.abs(velocity.y) < 0.5 ? 0 : -velocity.y * (body.restitution ?? 0.05);
