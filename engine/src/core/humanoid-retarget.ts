@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { NaturalMotionPose } from "./natural-motion";
 
-type BoneRole = "leftArm" | "rightArm" | "leftForearm" | "rightForearm" | "leftLeg" | "rightLeg" | "leftShin" | "rightShin" | "spine" | "chest" | "neck" | "head";
+type BoneRole = "leftArm" | "rightArm" | "leftForearm" | "rightForearm" | "leftLeg" | "rightLeg" | "leftShin" | "rightShin" | "leftFoot" | "rightFoot" | "spine" | "chest" | "neck" | "head";
 
 interface BoneBinding {
   bone: THREE.Bone;
@@ -18,6 +18,8 @@ const NAME_ALIASES: Record<BoneRole, string[]> = {
   rightLeg: ["rightupleg", "thigh_r", "thighr", "rightthigh", "rightupperleg", "rupleg", "rthigh"],
   leftShin: ["leftleg", "calf_l", "calfl", "leftcalf", "leftlowerleg", "shinl", "lcalf", "llowerleg"],
   rightShin: ["rightleg", "calf_r", "calfr", "rightcalf", "rightlowerleg", "shinr", "rcalf", "rlowerleg"],
+  leftFoot: ["leftfoot", "foot_l", "footl", "lfoot"],
+  rightFoot: ["rightfoot", "foot_r", "footr", "rfoot"],
   spine: ["spine", "spine1", "spine_01"],
   chest: ["chest", "spine2", "spine_02", "upperchest"],
   neck: ["neck"],
@@ -71,8 +73,10 @@ export class HumanoidMotionRetargeter {
         case "rightForearm": angle = Math.max(0, pose.rightArm) * 0.18; break;
         case "leftLeg": angle = pose.leftLeg * 0.82; break;
         case "rightLeg": angle = pose.rightLeg * 0.82; break;
-        case "leftShin": angle = Math.max(0, pose.leftLeg) * -0.38; break;
-        case "rightShin": angle = Math.max(0, pose.rightLeg) * -0.38; break;
+        case "leftShin": angle = -pose.leftKnee; break;
+        case "rightShin": angle = -pose.rightKnee; break;
+        case "leftFoot": angle = pose.leftFootLift; break;
+        case "rightFoot": angle = pose.rightFootLift; break;
         case "spine": angle = pose.torsoLean * 0.35; break;
         case "chest": angle = pose.torsoLean * 0.65; break;
         case "neck": angle = pose.headYaw * 0.35; axis = axisY; break;
