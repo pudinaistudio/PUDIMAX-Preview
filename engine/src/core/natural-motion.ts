@@ -29,6 +29,13 @@ export function sampleNaturalMotion(
     masculine: { arm: 0.36, leg: 0.39, sway: 0.035, lean: 0.012, bob: 0.028, head: 0.016, wrist: 0.09 },
     neutral: { arm: 0.33, leg: 0.36, sway: 0.05, lean: 0.015, bob: 0.025, head: 0.019, wrist: 0.11 }
   }[style];
+  if (amount === 0) {
+    return {
+      leftArm: 0, rightArm: 0, leftHand: 0, rightHand: 0,
+      leftLeg: 0, rightLeg: 0, hipSway: 0, torsoLean: 0,
+      bodyBob: 0, headYaw: 0
+    };
+  }
   const cycle = Number.isFinite(phase) ? phase : 0;
   const stride = Math.sin(cycle);
   const counterStride = Math.sin(cycle + Math.PI);
