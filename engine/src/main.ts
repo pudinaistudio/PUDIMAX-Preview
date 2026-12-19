@@ -6,6 +6,7 @@ import { addCharacterProfile, createCharacterProfile } from "./core/character-li
 import { addKeyframe, sampleVector3AtFrame } from "./core/timeline";
 import { resolveKinematicPosition, type Aabb } from "./core/physics";
 import { createHumanoidRig } from "./core/humanoid-rig";
+import { sampleNaturalMotion } from "./core/natural-motion";
 import { loadCharacterModel } from "./core/gltf-character";
 import { loadProject, parseProject, saveProject, serializeProject } from "./core/project";
 import type { AnimationProject, Vector3 } from "./core/types";
@@ -40,6 +41,7 @@ app.innerHTML = `
         <label>Mata<input name="eyes" required placeholder="Contoh: hijau" /></label>
         <label>Gaya karakter<input name="style" required placeholder="Contoh: stylized-3d" /></label>
         <label>Gaya visual<input name="visualStyle" required placeholder="Contoh: 3D anime sinematik" /></label>
+        <label>Profil gerak<select name="motionStyle"><option value="neutral">Netral / fleksibel</option><option value="feminine">Feminin / lembut</option><option value="masculine">Maskulin / mantap</option></select></label>
         <button type="submit">Buat karakter dan tambahkan ke scene</button>
       </form>
       <form id="character-model-form" class="asset-form">
@@ -229,15 +231,22 @@ function applyFrame(nextFrame: number) {
     target.scale.set(scale.x, scale.y, scale.z);
     if (entity.kind === "character" && target === placeholder) {
       const moving = project.timeline.keyframes.some((key) => key.entityId === entity.id && key.property === "position");
-      const gait = moving ? Math.sin((frame / project.timeline.fps) * Math.PI * 5) * 0.48 : 0;
-      humanoidRig.leftArm.rotation.z = gait * 0.7;
-      humanoidRig.rightArm.rotation.z = -gait * 0.7;
-      // Small wrist counter-rotation keeps the hands from looking rigid while walking.
-      humanoidRig.leftHand.rotation.z = -gait * 0.16;
-      humanoidRig.rightHand.rotation.z = gait * 0.16;
-      humanoidRig.leftLeg.rotation.z = -gait;
-      humanoidRig.rightLeg.rotation.z = gait;
-      humanoidRig.head.rotation.y = Math.sin(frame / project.timeline.fps * 1.8) * 0.035;
+      const profile = project.characterProfiles.find((item) => item.id === entity.characterId);
+      const motion = sampleNaturalMotion(
+        profile?.motionStyle ?? "neutral",
+        (frame / project.timeline.fps) * Math.PI * 2 * 1.25,
+        moving ? 1 : 0
+      );
+      humanoidRig.leftArm.rotation.z = motion.leftArm;
+      humanoidRig.rightArm.rotation.z = motion.rightArm;
+      humanoidRig.leftHand.rotation.z = motion.leftHand;
+      humanoidRig.rightHand.rotation.z = motion.rightHand;
+      humanoidRig.leftLeg.rotation.z = motion.leftLeg;
+      humanoidRig.rightLeg.rotation.z = motion.rightLeg;
+      humanoidRig.head.rotation.y = motion.headYaw;
+      target.position.y += motion.bodyBob;
+      target.rotation.y += motion.hipSway;
+      target.rotation.z += motion.torsoLean;
     }
   }
   scrubber.value = String(Math.round(frame));
@@ -429,7 +438,8 @@ characterForm.addEventListener("submit", (event) => {
       hair: String(data.get("hair") ?? ""),
       eyes: String(data.get("eyes") ?? ""),
       style: String(data.get("style") ?? ""),
-      visualStyle: String(data.get("visualStyle") ?? "")
+      visualStyle: String(data.get("visualStyle") ?? ""),
+      motionStyle: String(data.get("motionStyle") ?? "neutral") as "feminine" | "masculine" | "neutral"
     });
     project = addCharacterProfile(project, profile);
     project = { ...project, scene: addEntity(project.scene, { name: profile.displayName, kind: "character", characterId: profile.id }) };
