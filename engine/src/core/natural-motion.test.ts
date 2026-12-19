@@ -30,6 +30,16 @@ describe("sampleNaturalMotion", () => {
     });
   });
 
+  it("adds alternating knee flex and foot lift during swing", () => {
+    const leftSwing = sampleNaturalMotion("neutral", Math.PI / 2);
+    const rightSwing = sampleNaturalMotion("neutral", Math.PI * 1.5);
+    expect(leftSwing.leftKnee).toBeGreaterThan(0);
+    expect(leftSwing.leftFootLift).toBeGreaterThan(0);
+    expect(leftSwing.rightKnee).toBeCloseTo(0, 10);
+    expect(rightSwing.rightKnee).toBeGreaterThan(0);
+    expect(rightSwing.rightFootLift).toBeGreaterThan(0);
+  });
+
   it("clamps extreme intensity to a safe range", () => {
     const pose = sampleNaturalMotion("masculine", 1, 99);
     expect(Math.abs(pose.leftLeg)).toBeLessThanOrEqual(0.585);
