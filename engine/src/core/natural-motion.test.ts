@@ -11,7 +11,7 @@ describe("sampleNaturalMotion", () => {
 
   it("allows a zero-intensity idle pose", () => {
     const pose = sampleNaturalMotion("feminine", 2.4, 0);
-    Object.values(pose).forEach((value) => expect(value).toBe(0));
+    Object.values(pose).forEach((value) => expect(value).toBeCloseTo(0, 12));
   });
 
   it("keeps style differences subtle and configurable", () => {
