@@ -10,14 +10,14 @@ interface BoneBinding {
 }
 
 const NAME_ALIASES: Record<BoneRole, string[]> = {
-  leftArm: ["leftupperarm", "upperarm_l", "upperarml", "leftarm", "arml"],
-  rightArm: ["rightupperarm", "upperarm_r", "upperarmr", "rightarm", "armr"],
-  leftForearm: ["leftlowerarm", "lowerarm_l", "lowerarml", "leftforearm", "forearml"],
-  rightForearm: ["rightlowerarm", "lowerarm_r", "lowerarmr", "rightforearm", "forearmr"],
-  leftLeg: ["leftupleg", "thigh_l", "thighl", "leftthigh", "leftupperleg"],
-  rightLeg: ["rightupleg", "thigh_r", "thighr", "rightthigh", "rightupperleg"],
-  leftShin: ["leftleg", "calf_l", "calfl", "leftcalf", "leftlowerleg", "shinl"],
-  rightShin: ["rightleg", "calf_r", "calfr", "rightcalf", "rightlowerleg", "shinr"],
+  leftArm: ["leftupperarm", "upperarm_l", "upperarml", "leftarm", "arml", "lupperarm"],
+  rightArm: ["rightupperarm", "upperarm_r", "upperarmr", "rightarm", "armr", "rupperarm"],
+  leftForearm: ["leftlowerarm", "lowerarm_l", "lowerarml", "leftforearm", "forearml", "lforearm"],
+  rightForearm: ["rightlowerarm", "lowerarm_r", "lowerarmr", "rightforearm", "forearmr", "rforearm"],
+  leftLeg: ["leftupleg", "thigh_l", "thighl", "leftthigh", "leftupperleg", "lupleg", "lthigh"],
+  rightLeg: ["rightupleg", "thigh_r", "thighr", "rightthigh", "rightupperleg", "rupleg", "rthigh"],
+  leftShin: ["leftleg", "calf_l", "calfl", "leftcalf", "leftlowerleg", "shinl", "lcalf", "llowerleg"],
+  rightShin: ["rightleg", "calf_r", "calfr", "rightcalf", "rightlowerleg", "shinr", "rcalf", "rlowerleg"],
   spine: ["spine", "spine1", "spine_01"],
   chest: ["chest", "spine2", "spine_02", "upperchest"],
   neck: ["neck"],
@@ -25,7 +25,7 @@ const NAME_ALIASES: Record<BoneRole, string[]> = {
 };
 
 function normalize(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^mixamorig/, "").replace(/^armature/, "").replace(/^jbip/, "");
 }
 
 function roleFor(name: string): BoneRole | null {
