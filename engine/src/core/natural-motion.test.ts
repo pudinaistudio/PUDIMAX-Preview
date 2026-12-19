@@ -15,8 +15,8 @@ describe("sampleNaturalMotion", () => {
   });
 
   it("keeps style differences subtle and configurable", () => {
-    const feminine = sampleNaturalMotion("feminine", Math.PI / 2);
-    const masculine = sampleNaturalMotion("masculine", Math.PI / 2);
+    const feminine = sampleNaturalMotion("feminine", Math.PI / 4);
+    const masculine = sampleNaturalMotion("masculine", Math.PI / 4);
     expect(feminine.hipSway).not.toBe(masculine.hipSway);
     expect(Math.abs(feminine.hipSway)).toBeLessThan(0.1);
     expect(Math.abs(masculine.hipSway)).toBeLessThan(0.1);
