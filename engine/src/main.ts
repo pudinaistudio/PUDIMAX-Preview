@@ -7,6 +7,7 @@ import { addKeyframe, sampleVector3AtFrame } from "./core/timeline";
 import { resolveKinematicPosition, type Aabb } from "./core/physics";
 import { createHumanoidRig } from "./core/humanoid-rig";
 import { sampleNaturalMotion } from "./core/natural-motion";
+import { sampleTravelMotion } from "./core/travel-motion";
 import { HumanoidMotionRetargeter } from "./core/humanoid-retarget";
 import { loadCharacterModel } from "./core/gltf-character";
 import { loadProject, parseProject, saveProject, serializeProject } from "./core/project";
@@ -259,12 +260,12 @@ function applyFrame(nextFrame: number) {
     target.rotation.set(rotation.x, rotation.y, rotation.z);
     target.scale.set(scale.x, scale.y, scale.z);
     if (entity.kind === "character") {
-      const moving = project.timeline.keyframes.some((key) => key.entityId === entity.id && key.property === "position");
+      const travel = sampleTravelMotion(project.timeline, entity.id, frame);
       const profile = project.characterProfiles.find((item) => item.id === entity.characterId);
       const motion = sampleNaturalMotion(
         profile?.motionStyle ?? "neutral",
-        (frame / project.timeline.fps) * Math.PI * 2 * 1.25,
-        moving ? 1 : 0
+        travel.phase,
+        travel.moving ? 1 : 0
       );
       activeMotionPose = motion;
       if (target === placeholder) {
