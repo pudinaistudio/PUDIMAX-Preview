@@ -1,0 +1,50 @@
+export type MotionStyle = "feminine" | "masculine" | "neutral";
+
+export interface NaturalMotionPose {
+  leftArm: number;
+  rightArm: number;
+  leftHand: number;
+  rightHand: number;
+  leftLeg: number;
+  rightLeg: number;
+  hipSway: number;
+  torsoLean: number;
+  bodyBob: number;
+  headYaw: number;
+}
+
+/**
+ * Produces a restrained, continuous procedural walk pose.
+ * Styles are artistic motion presets, not biological rules; callers may
+ * choose any style for any character and can scale the result with intensity.
+ */
+export function sampleNaturalMotion(
+  style: MotionStyle,
+  phase: number,
+  intensity = 1
+): NaturalMotionPose {
+  const amount = Math.max(0, Math.min(1.5, Number.isFinite(intensity) ? intensity : 0));
+  const profile = {
+    feminine: { arm: 0.29, leg: 0.34, sway: 0.075, lean: 0.018, bob: 0.022, head: 0.022, wrist: 0.13 },
+    masculine: { arm: 0.36, leg: 0.39, sway: 0.035, lean: 0.012, bob: 0.028, head: 0.016, wrist: 0.09 },
+    neutral: { arm: 0.33, leg: 0.36, sway: 0.05, lean: 0.015, bob: 0.025, head: 0.019, wrist: 0.11 }
+  }[style];
+  const cycle = Number.isFinite(phase) ? phase : 0;
+  const stride = Math.sin(cycle);
+  const counterStride = Math.sin(cycle + Math.PI);
+  const doubleStep = Math.sin(cycle * 2);
+  const settle = Math.cos(cycle * 2);
+
+  return {
+    leftArm: stride * profile.arm * amount,
+    rightArm: counterStride * profile.arm * amount,
+    leftHand: -stride * profile.wrist * amount,
+    rightHand: stride * profile.wrist * amount,
+    leftLeg: counterStride * profile.leg * amount,
+    rightLeg: stride * profile.leg * amount,
+    hipSway: doubleStep * profile.sway * amount,
+    torsoLean: stride * profile.lean * amount,
+    bodyBob: (0.5 - 0.5 * settle) * profile.bob * amount,
+    headYaw: -stride * profile.head * amount
+  };
+}
