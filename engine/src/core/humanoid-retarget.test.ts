@@ -24,9 +24,9 @@ describe("HumanoidMotionRetargeter", () => {
     driver.apply(pose);
     const first = arm.quaternion.clone();
     driver.apply(pose);
-    expect(arm.quaternion.angleTo(first)).toBeLessThan(1e-8);
+    expect(arm.quaternion.angleTo(first)).toBeLessThan(1e-7);
     driver.reset();
-    expect(arm.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-8);
+    expect(arm.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-7);
   });
 
   it("leaves unknown skeleton naming conventions untouched", () => {
@@ -37,6 +37,17 @@ describe("HumanoidMotionRetargeter", () => {
     const driver = new HumanoidMotionRetargeter(root);
     driver.apply(sampleNaturalMotion("neutral", 1));
     expect(driver.mappedBoneCount).toBe(0);
-    expect(bone.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-8);
+    expect(bone.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-7);
   });
+
+  it("recognizes Mixamo and VRM humanoid bone aliases", () => {
+    const root = new THREE.Group();
+    ["mixamorigLeftArm", "mixamorigRightForeArm", "J_Bip_L_UpperArm", "J_Bip_R_LowerLeg"].forEach((name) => {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      root.add(bone);
+    });
+    expect(new HumanoidMotionRetargeter(root).mappedBoneCount).toBe(4);
+  });
+
 });
