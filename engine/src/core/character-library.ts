@@ -1,4 +1,4 @@
-import type { AnimationProject, CharacterProfile } from "./types";
+import type { AnimationProject, CharacterProfile, MotionStyle } from "./types";
 
 export type CharacterDraft = {
   displayName: string;
@@ -7,6 +7,7 @@ export type CharacterDraft = {
   hair: string;
   eyes: string;
   visualStyle: string;
+  motionStyle?: MotionStyle;
 };
 
 function cleanText(value: string, field: string): string {
@@ -28,6 +29,7 @@ export function createCharacterProfile(
     version: 1,
     style: cleanText(draft.style, "Gaya karakter"),
     age: draft.age,
+    motionStyle: draft.motionStyle ?? "neutral",
     appearance: {
       hair: cleanText(draft.hair, "Rambut"),
       eyes: cleanText(draft.eyes, "Mata"),
@@ -57,6 +59,7 @@ export function updateCharacterProfile(
   const updated = createCharacterProfile(draft, existing.id);
   updated.version = existing.version + 1;
   updated.rig = existing.rig;
+  updated.motionStyle = draft.motionStyle ?? existing.motionStyle ?? "neutral";
   return {
     ...project,
     characterProfiles: project.characterProfiles.map((item) =>
