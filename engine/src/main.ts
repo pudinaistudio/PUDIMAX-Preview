@@ -7,6 +7,7 @@ import { addKeyframe, sampleVector3AtFrame } from "./core/timeline";
 import { resolveKinematicPosition, type Aabb } from "./core/physics";
 import { createHumanoidRig } from "./core/humanoid-rig";
 import { sampleNaturalMotion } from "./core/natural-motion";
+import { HumanoidMotionRetargeter } from "./core/humanoid-retarget";
 import { loadCharacterModel } from "./core/gltf-character";
 import { loadProject, parseProject, saveProject, serializeProject } from "./core/project";
 import type { AnimationProject, Vector3 } from "./core/types";
@@ -139,6 +140,8 @@ placeholder.traverse((node) => {
 let activeCharacterVisual: THREE.Object3D = placeholder;
 let characterMixer: THREE.AnimationMixer | null = null;
 let characterAction: THREE.AnimationAction | null = null;
+let characterMotionRetargeter: HumanoidMotionRetargeter | null = null;
+let activeMotionPose = sampleNaturalMotion("neutral", 0, 0);
 const animationClock = new THREE.Clock();
 scene.add(placeholder);
 const objectNodes = new Map<string, THREE.Group>();
@@ -210,6 +213,7 @@ resize();
 renderer.setAnimationLoop(() => {
   const delta = Math.min(animationClock.getDelta(), 0.05);
   characterMixer?.update(delta);
+  characterMotionRetargeter?.apply(activeMotionPose);
   renderer.render(scene, camera);
 });
 
@@ -254,7 +258,7 @@ function applyFrame(nextFrame: number) {
     target.position.set(safePosition.x, safePosition.y, safePosition.z);
     target.rotation.set(rotation.x, rotation.y, rotation.z);
     target.scale.set(scale.x, scale.y, scale.z);
-    if (entity.kind === "character" && target === placeholder) {
+    if (entity.kind === "character") {
       const moving = project.timeline.keyframes.some((key) => key.entityId === entity.id && key.property === "position");
       const profile = project.characterProfiles.find((item) => item.id === entity.characterId);
       const motion = sampleNaturalMotion(
@@ -262,16 +266,19 @@ function applyFrame(nextFrame: number) {
         (frame / project.timeline.fps) * Math.PI * 2 * 1.25,
         moving ? 1 : 0
       );
-      humanoidRig.leftArm.rotation.z = motion.leftArm;
-      humanoidRig.rightArm.rotation.z = motion.rightArm;
-      humanoidRig.leftHand.rotation.z = motion.leftHand;
-      humanoidRig.rightHand.rotation.z = motion.rightHand;
-      humanoidRig.leftLeg.rotation.z = motion.leftLeg;
-      humanoidRig.rightLeg.rotation.z = motion.rightLeg;
-      humanoidRig.head.rotation.y = motion.headYaw;
+      activeMotionPose = motion;
+      if (target === placeholder) {
+        humanoidRig.leftArm.rotation.z = motion.leftArm;
+        humanoidRig.rightArm.rotation.z = motion.rightArm;
+        humanoidRig.leftHand.rotation.z = motion.leftHand;
+        humanoidRig.rightHand.rotation.z = motion.rightHand;
+        humanoidRig.leftLeg.rotation.z = motion.leftLeg;
+        humanoidRig.rightLeg.rotation.z = motion.rightLeg;
+        humanoidRig.head.rotation.y = motion.headYaw;
+        target.rotation.z += motion.torsoLean;
+      }
       target.position.y += motion.bodyBob;
       target.rotation.y += motion.hipSway;
-      target.rotation.z += motion.torsoLean;
     }
   }
   scrubber.value = String(Math.round(frame));
@@ -432,6 +439,7 @@ characterModelForm.addEventListener("submit", async (event) => {
     const imported = await loadCharacterModel(file);
     if (activeCharacterVisual !== placeholder) scene.remove(activeCharacterVisual);
     activeCharacterVisual = imported.root;
+    characterMotionRetargeter = imported.hasSkinnedMesh ? new HumanoidMotionRetargeter(imported.root) : null;
     scene.add(activeCharacterVisual);
     characterMixer = imported.animations.length ? new THREE.AnimationMixer(imported.root) : null;
     characterAction = characterMixer && imported.animations[0]
@@ -440,7 +448,9 @@ characterModelForm.addEventListener("submit", async (event) => {
     selectedEntityId = selectedCharacter.id;
     stopPlayback();
     applyFrame(frame);
-    const rigText = imported.hasSkinnedMesh ? "skeleton/skin terdeteksi" : "mesh statis (belum ada skeleton)";
+    const rigText = imported.hasSkinnedMesh
+      ? `skeleton/skin terdeteksi · ${characterMotionRetargeter?.mappedBoneCount ?? 0} tulang humanoid dikenali`
+      : "mesh statis (belum ada skeleton)";
     const motionText = imported.animations.length ? imported.animations.length + " klip animasi" : "belum ada klip animasi";
     status.textContent = "Model terpasang: " + imported.meshCount + " mesh, tinggi dinormalisasi " + imported.height + " m, " + rigText + ", " + motionText + ".";
     $("#feedback").textContent = "Model 3D berhasil dipasang pada karakter terpilih. Gerakan bawaan model akan mengikuti tombol Putar jika tersedia.";
