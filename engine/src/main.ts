@@ -102,17 +102,40 @@ camera.position.set(3, 2.2, 5);
 camera.lookAt(0, 1, 0);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 viewport.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2));
-const keyLight = new THREE.DirectionalLight(0xffffff, 2);
-keyLight.position.set(3, 5, 4);
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x46536a, 1.65));
+const keyLight = new THREE.DirectionalLight(0xffe2bd, 2.4);
+keyLight.position.set(3, 6, 4);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.left = -5;
+keyLight.shadow.camera.right = 5;
+keyLight.shadow.camera.top = 5;
+keyLight.shadow.camera.bottom = -5;
+keyLight.shadow.camera.near = 0.5;
+keyLight.shadow.camera.far = 18;
+keyLight.shadow.bias = -0.00015;
+keyLight.shadow.normalBias = 0.025;
+keyLight.shadow.radius = 4;
 scene.add(keyLight);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ color: 0x263449, roughness: 0.9 }));
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.03;
+floor.receiveShadow = true;
 scene.add(floor);
 const humanoidRig = createHumanoidRig();
 const placeholder = humanoidRig.root;
+placeholder.traverse((node) => {
+  if (node instanceof THREE.Mesh) {
+    node.castShadow = true;
+    node.receiveShadow = true;
+  }
+});
 let activeCharacterVisual: THREE.Object3D = placeholder;
 let characterMixer: THREE.AnimationMixer | null = null;
 let characterAction: THREE.AnimationAction | null = null;
@@ -160,6 +183,8 @@ function syncSceneObjects() {
       opacity: entity.materialOverride?.opacity ?? (asset.material === "glass" ? 0.55 : 1)
     });
     const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     if (asset.geometry === "plane") mesh.rotation.x = -Math.PI / 2;
     if (asset.geometry === "sphere" || asset.geometry === "cylinder" || asset.geometry === "cone") {
       mesh.scale.set(asset.size.x, asset.size.y, asset.size.z);
