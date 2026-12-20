@@ -15,6 +15,12 @@ export interface NaturalMotionPose {
   torsoLean: number;
   bodyBob: number;
   headYaw: number;
+  hipYaw: number;
+  chestYaw: number;
+  headPitch: number;
+  leftFootRoll: number;
+  rightFootRoll: number;
+  shoulderLift: number;
 }
 
 /**
@@ -38,7 +44,8 @@ export function sampleNaturalMotion(
       leftArm: 0, rightArm: 0, leftHand: 0, rightHand: 0,
       leftLeg: 0, rightLeg: 0, leftKnee: 0, rightKnee: 0,
       leftFootLift: 0, rightFootLift: 0, hipSway: 0, torsoLean: 0,
-      bodyBob: 0, headYaw: 0
+      bodyBob: 0, headYaw: 0, hipYaw: 0, chestYaw: 0,
+      headPitch: 0, leftFootRoll: 0, rightFootRoll: 0, shoulderLift: 0
     };
   }
   const cycle = Number.isFinite(phase) ? phase : 0;
@@ -62,6 +69,14 @@ export function sampleNaturalMotion(
     hipSway: doubleStep * profile.sway * amount,
     torsoLean: stride * profile.lean * amount,
     bodyBob: (0.5 - 0.5 * settle) * profile.bob * amount,
-    headYaw: -stride * profile.head * amount
+    headYaw: -stride * profile.head * amount,
+    // Pelvis and chest counter-rotate slightly to soften the mechanical gait.
+    hipYaw: doubleStep * 0.035 * amount,
+    chestYaw: -doubleStep * 0.024 * amount,
+    // Keep the head more level while the torso pitches; feet roll through toe-off.
+    headPitch: -Math.abs(stride) * 0.012 * amount,
+    leftFootRoll: Math.max(0, -stride) * 0.11 * amount - Math.max(0, stride) * 0.035 * amount,
+    rightFootRoll: Math.max(0, -counterStride) * 0.11 * amount - Math.max(0, counterStride) * 0.035 * amount,
+    shoulderLift: doubleStep * 0.018 * amount
   };
 }
