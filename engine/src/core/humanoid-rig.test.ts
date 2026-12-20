@@ -29,3 +29,12 @@ describe("createHumanoidRig", () => {
     expect(rig.rightFoot.rotation.z).toBeCloseTo(-0.08);
   });
 });
+
+  it("includes distinct eye landmarks and a modeled smile on the head", () => {
+    const rig = createHumanoidRig();
+    const names: string[] = [];
+    rig.head.traverse((node) => names.push(node.name));
+    expect(names).toContain("EyeWhite_L");
+    expect(names).toContain("EyeWhite_R");
+    expect(names).toContain("FacialSmile");
+  });
