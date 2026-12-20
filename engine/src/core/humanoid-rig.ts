@@ -4,6 +4,8 @@ export interface HumanoidRig {
   root: THREE.Group;
   leftArm: THREE.Group;
   rightArm: THREE.Group;
+  leftForearm: THREE.Group;
+  rightForearm: THREE.Group;
   leftHand: THREE.Group;
   rightHand: THREE.Group;
   leftLeg: THREE.Group;
@@ -38,7 +40,7 @@ function createHand(skin: number): THREE.Group {
   const material = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.76 });
   const palm = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), material);
   palm.scale.set(0.82, 1.15, 0.48);
-  palm.position.y = -0.73;
+  palm.position.y = -0.055;
   hand.add(palm);
 
   const fingerLengths = [0.13, 0.16, 0.15, 0.12];
@@ -47,12 +49,12 @@ function createHand(skin: number): THREE.Group {
       new THREE.CapsuleGeometry(0.022, fingerLengths[i], 3, 6),
       material
     );
-    finger.position.set(-0.06 + i * 0.04, -0.86 - (i === 1 ? 0.015 : 0), 0.015);
+    finger.position.set(-0.06 + i * 0.04, -0.19 - (i === 1 ? 0.015 : 0), 0.015);
     hand.add(finger);
   }
 
   const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.085, 3, 6), material);
-  thumb.position.set(-0.105, -0.79, 0.025);
+  thumb.position.set(-0.105, -0.12, 0.025);
   thumb.rotation.z = -0.72;
   hand.add(thumb);
   return hand;
@@ -113,22 +115,22 @@ export function createHumanoidRig(): HumanoidRig {
   head.position.y = 1.56;
   root.add(head);
 
-  const leftArm = limb(0.67, 0.105, skin);
+  const leftArm = limb(0.38, 0.105, skin);
   leftArm.position.set(-0.37, 1.35, 0);
-  const rightArm = limb(0.67, 0.105, skin);
+  const rightArm = limb(0.38, 0.105, skin);
   rightArm.position.set(0.37, 1.35, 0);
-  for (const arm of [leftArm, rightArm]) {
-    arm.add(joint(0.115, skin));
-    const elbow = joint(0.09, skin);
-    elbow.position.y = -0.48;
-    arm.add(elbow);
-  }
+  const leftForearm = limb(0.34, 0.09, skin);
+  const rightForearm = limb(0.34, 0.09, skin);
+  leftForearm.position.y = -0.38;
+  rightForearm.position.y = -0.38;
+  leftArm.add(joint(0.115, skin), joint(0.09, skin), leftForearm);
+  rightArm.add(joint(0.115, skin), joint(0.09, skin), rightForearm);
   const leftHand = createHand(skin);
   const rightHand = createHand(skin);
-  leftHand.position.set(0, -0.67, 0);
-  rightHand.position.set(0, -0.67, 0);
-  leftArm.add(leftHand);
-  rightArm.add(rightHand);
+  leftHand.position.y = -0.34;
+  rightHand.position.y = -0.34;
+  leftForearm.add(leftHand);
+  rightForearm.add(rightHand);
   root.add(leftArm, rightArm);
 
   const leftLeg = limb(0.32, 0.13, dark);
@@ -159,5 +161,5 @@ export function createHumanoidRig(): HumanoidRig {
   rightShin.add(joint(0.085, dark));
   root.add(leftLeg, rightLeg);
 
-  return { root, leftArm, rightArm, leftHand, rightHand, leftLeg, rightLeg, leftShin, rightShin, leftFoot, rightFoot, head };
+  return { root, leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand, leftLeg, rightLeg, leftShin, rightShin, leftFoot, rightFoot, head };
 }
