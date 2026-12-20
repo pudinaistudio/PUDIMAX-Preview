@@ -271,6 +271,8 @@ function applyFrame(nextFrame: number) {
       if (target === placeholder) {
         humanoidRig.leftArm.rotation.z = motion.leftArm;
         humanoidRig.rightArm.rotation.z = motion.rightArm;
+        humanoidRig.leftForearm.rotation.z = -motion.leftElbow;
+        humanoidRig.rightForearm.rotation.z = -motion.rightElbow;
         humanoidRig.leftHand.rotation.z = motion.leftHand;
         humanoidRig.rightHand.rotation.z = motion.rightHand;
         humanoidRig.leftLeg.rotation.z = motion.leftLeg;
