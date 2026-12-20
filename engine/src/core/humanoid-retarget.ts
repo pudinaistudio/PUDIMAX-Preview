@@ -67,7 +67,7 @@ export class HumanoidMotionRetargeter {
         const axis = configuredAxis?.lengthSq()
           ? configuredAxis.clone().normalize()
           : defaultAxis(role);
-        this.bindings.push({ bone: node, role, axis, secondaryAxis: new THREE.Vector3(0, 1, 0), previous: new THREE.Quaternion() });
+        this.bindings.push({ bone: node, role, axis, secondaryAxis: role === "head" ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), previous: new THREE.Quaternion() });
       }
     });
   }
