@@ -102,10 +102,13 @@ scene.background = new THREE.Color("#101827");
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
 camera.position.set(3, 2.2, 5);
 camera.lookAt(0, 1, 0);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Android-first quality profile: reduce GPU fill-rate and shadow cost on phones,
+ // while preserving the higher-quality desktop preview.
+const isCompactDevice = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
+const renderer = new THREE.WebGLRenderer({ antialias: !isCompactDevice, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompactDevice ? 1.25 : 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = isCompactDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -114,7 +117,7 @@ scene.add(new THREE.HemisphereLight(0xfff1dc, 0x46536a, 1.65));
 const keyLight = new THREE.DirectionalLight(0xffe2bd, 2.4);
 keyLight.position.set(3, 6, 4);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.mapSize.set(isCompactDevice ? 512 : 1024, isCompactDevice ? 512 : 1024);
 keyLight.shadow.camera.left = -5;
 keyLight.shadow.camera.right = 5;
 keyLight.shadow.camera.top = 5;
@@ -211,7 +214,13 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 resize();
-renderer.setAnimationLoop(() => {
+let lastRenderAt = 0;
+const mobileFrameInterval = 1000 / 30;
+renderer.setAnimationLoop((timestamp) => {
+  // Do not spend battery rendering a hidden tab; cap compact devices at 30 FPS.
+  if (document.visibilityState === "hidden") return;
+  if (isCompactDevice && timestamp - lastRenderAt < mobileFrameInterval) return;
+  lastRenderAt = timestamp;
   const delta = Math.min(animationClock.getDelta(), 0.05);
   characterMixer?.update(delta);
   characterMotionRetargeter?.apply(activeMotionPose);
