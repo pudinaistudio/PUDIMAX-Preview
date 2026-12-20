@@ -265,7 +265,7 @@ function applyFrame(nextFrame: number) {
       const motion = sampleNaturalMotion(
         profile?.motionStyle ?? "neutral",
         travel.phase,
-        travel.moving ? 1 : 0
+        travel.intensity
       );
       activeMotionPose = motion;
       if (target === placeholder) {
