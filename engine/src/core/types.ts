@@ -1,3 +1,5 @@
+export type MotionStyle = "feminine" | "masculine" | "neutral";
+
 export type Vector3 = { x: number; y: number; z: number };
 
 export type SceneAssetCategory =
@@ -34,6 +36,7 @@ export interface CharacterProfile {
   version: number;
   style: string;
   age: number;
+  motionStyle?: MotionStyle;
   appearance: {
     hair: string;
     eyes: string;

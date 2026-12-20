@@ -4,10 +4,16 @@ export interface HumanoidRig {
   root: THREE.Group;
   leftArm: THREE.Group;
   rightArm: THREE.Group;
+  leftForearm: THREE.Group;
+  rightForearm: THREE.Group;
   leftHand: THREE.Group;
   rightHand: THREE.Group;
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
+  leftShin: THREE.Group;
+  rightShin: THREE.Group;
+  leftFoot: THREE.Group;
+  rightFoot: THREE.Group;
   head: THREE.Group;
 }
 
@@ -34,7 +40,7 @@ function createHand(skin: number): THREE.Group {
   const material = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.76 });
   const palm = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), material);
   palm.scale.set(0.82, 1.15, 0.48);
-  palm.position.y = -0.73;
+  palm.position.y = -0.055;
   hand.add(palm);
 
   const fingerLengths = [0.13, 0.16, 0.15, 0.12];
@@ -43,12 +49,12 @@ function createHand(skin: number): THREE.Group {
       new THREE.CapsuleGeometry(0.022, fingerLengths[i], 3, 6),
       material
     );
-    finger.position.set(-0.06 + i * 0.04, -0.86 - (i === 1 ? 0.015 : 0), 0.015);
+    finger.position.set(-0.06 + i * 0.04, -0.19 - (i === 1 ? 0.015 : 0), 0.015);
     hand.add(finger);
   }
 
   const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.085, 3, 6), material);
-  thumb.position.set(-0.105, -0.79, 0.025);
+  thumb.position.set(-0.105, -0.12, 0.025);
   thumb.rotation.z = -0.72;
   hand.add(thumb);
   return hand;
@@ -100,54 +106,99 @@ export function createHumanoidRig(): HumanoidRig {
   hair.scale.set(1.02, 1.15, 1.02);
   head.add(hair);
 
-  const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x4b3327, roughness: 0.35 });
+  // Layered eyes and a small curved smile give the temporary rig readable expression.
+  const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xfff8ed, roughness: 0.32 });
+  const irisMaterial = new THREE.MeshStandardMaterial({ color: 0x76513b, roughness: 0.28 });
+  const pupilMaterial = new THREE.MeshStandardMaterial({ color: 0x211a19, roughness: 0.2 });
+  const glintMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const browMaterial = new THREE.MeshStandardMaterial({ color: 0x68452f, roughness: 0.85 });
   for (const x of [-0.105, 0.105]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), eyeMaterial);
-    eye.position.set(x, 0.14, 0.25);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), eyeWhite);
+    eye.scale.set(1, 1.12, 0.62);
+    eye.name = x < 0 ? "EyeWhite_L" : "EyeWhite_R";
+    eye.position.set(x, 0.14, 0.247);
     head.add(eye);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.027, 14, 10), irisMaterial);
+    iris.scale.z = 0.48;
+    iris.position.set(x, 0.137, 0.278);
+    head.add(iris);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), pupilMaterial);
+    pupil.scale.z = 0.45;
+    pupil.position.set(x, 0.137, 0.29);
+    head.add(pupil);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 6), glintMaterial);
+    glint.position.set(x - 0.008, 0.15, 0.297);
+    head.add(glint);
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.055, 3, 6), browMaterial);
+    brow.position.set(x, 0.215, 0.245);
+    brow.rotation.z = x < 0 ? -0.12 : 0.12;
+    head.add(brow);
   }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshStandardMaterial({ color: 0xb98269, roughness: 0.7 }));
+  nose.scale.set(0.72, 0.8, 0.55);
+  nose.position.set(0, 0.075, 0.274);
+  head.add(nose);
+  const smileCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.055, 0.018, 0.265),
+    new THREE.Vector3(-0.028, 0.002, 0.282),
+    new THREE.Vector3(0, -0.003, 0.286),
+    new THREE.Vector3(0.028, 0.002, 0.282),
+    new THREE.Vector3(0.055, 0.018, 0.265)
+  ]);
+  const smile = new THREE.Mesh(
+    new THREE.TubeGeometry(smileCurve, 12, 0.006, 5, false),
+    new THREE.MeshStandardMaterial({ color: 0x75433f, roughness: 0.65 })
+  );
+  smile.name = "FacialSmile";
+  head.add(smile);
   head.position.y = 1.56;
   root.add(head);
 
-  const leftArm = limb(0.67, 0.105, skin);
+  const leftArm = limb(0.38, 0.105, skin);
   leftArm.position.set(-0.37, 1.35, 0);
-  const rightArm = limb(0.67, 0.105, skin);
+  const rightArm = limb(0.38, 0.105, skin);
   rightArm.position.set(0.37, 1.35, 0);
-  for (const arm of [leftArm, rightArm]) {
-    arm.add(joint(0.115, skin));
-    const elbow = joint(0.09, skin);
-    elbow.position.y = -0.48;
-    arm.add(elbow);
-  }
+  const leftForearm = limb(0.34, 0.09, skin);
+  const rightForearm = limb(0.34, 0.09, skin);
+  leftForearm.position.y = -0.38;
+  rightForearm.position.y = -0.38;
+  leftArm.add(joint(0.115, skin), joint(0.09, skin), leftForearm);
+  rightArm.add(joint(0.115, skin), joint(0.09, skin), rightForearm);
   const leftHand = createHand(skin);
   const rightHand = createHand(skin);
-  leftHand.position.set(0, -0.67, 0);
-  rightHand.position.set(0, -0.67, 0);
-  leftArm.add(leftHand);
-  rightArm.add(rightHand);
+  leftHand.position.y = -0.34;
+  rightHand.position.y = -0.34;
+  leftForearm.add(leftHand);
+  rightForearm.add(rightHand);
   root.add(leftArm, rightArm);
 
-  const leftLeg = limb(0.72, 0.13, dark);
+  const leftLeg = limb(0.32, 0.13, dark);
   leftLeg.position.set(-0.16, 0.62, 0);
-  const rightLeg = limb(0.72, 0.13, dark);
+  const rightLeg = limb(0.39, 0.13, dark);
   rightLeg.position.set(0.16, 0.62, 0);
-  for (const leg of [leftLeg, rightLeg]) {
-    const hip = joint(0.14, outfit);
-    leg.add(hip);
-    const knee = joint(0.115, dark);
-    knee.position.y = -0.39;
-    leg.add(knee);
-    const ankle = joint(0.075, dark);
-    ankle.position.y = -0.66;
-    leg.add(ankle);
-    const foot = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.12, 0.34),
-      new THREE.MeshStandardMaterial({ color: dark, roughness: 0.8 })
+  const leftShin = limb(0.26, 0.105, dark);
+  const rightShin = limb(0.38, 0.105, dark);
+  leftShin.position.y = -0.32;
+  rightShin.position.y = -0.32;
+  const leftFoot = new THREE.Group();
+  const rightFoot = new THREE.Group();
+  for (const footGroup of [leftFoot, rightFoot]) {
+    const shoe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.23, 0.13, 0.36),
+      new THREE.MeshStandardMaterial({ color: dark, roughness: 0.78 })
     );
-    foot.position.set(0, -0.54, 0.09);
-    leg.add(foot);
+    shoe.position.set(0, 0.025, 0.09);
+    footGroup.add(shoe);
   }
+  leftFoot.position.y = -0.26;
+  rightFoot.position.y = -0.26;
+  leftShin.add(leftFoot);
+  rightShin.add(rightFoot);
+  leftLeg.add(joint(0.14, outfit), leftShin);
+  rightLeg.add(joint(0.14, outfit), rightShin);
+  leftShin.add(joint(0.085, dark));
+  rightShin.add(joint(0.085, dark));
   root.add(leftLeg, rightLeg);
 
-  return { root, leftArm, rightArm, leftHand, rightHand, leftLeg, rightLeg, head };
+  return { root, leftArm, rightArm, leftForearm, rightForearm, leftHand, rightHand, leftLeg, rightLeg, leftShin, rightShin, leftFoot, rightFoot, head };
 }

@@ -6,6 +6,9 @@ import { addCharacterProfile, createCharacterProfile } from "./core/character-li
 import { addKeyframe, sampleVector3AtFrame } from "./core/timeline";
 import { resolveKinematicPosition, type Aabb } from "./core/physics";
 import { createHumanoidRig } from "./core/humanoid-rig";
+import { sampleNaturalMotion } from "./core/natural-motion";
+import { sampleTravelMotion } from "./core/travel-motion";
+import { HumanoidMotionRetargeter } from "./core/humanoid-retarget";
 import { loadCharacterModel } from "./core/gltf-character";
 import { loadProject, parseProject, saveProject, serializeProject } from "./core/project";
 import type { AnimationProject, Vector3 } from "./core/types";
@@ -40,6 +43,7 @@ app.innerHTML = `
         <label>Mata<input name="eyes" required placeholder="Contoh: hijau" /></label>
         <label>Gaya karakter<input name="style" required placeholder="Contoh: stylized-3d" /></label>
         <label>Gaya visual<input name="visualStyle" required placeholder="Contoh: 3D anime sinematik" /></label>
+        <label>Profil gerak<select name="motionStyle"><option value="neutral">Netral / fleksibel</option><option value="feminine">Feminin / lembut</option><option value="masculine">Maskulin / mantap</option></select></label>
         <button type="submit">Buat karakter dan tambahkan ke scene</button>
       </form>
       <form id="character-model-form" class="asset-form">
@@ -98,22 +102,50 @@ scene.background = new THREE.Color("#101827");
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
 camera.position.set(3, 2.2, 5);
 camera.lookAt(0, 1, 0);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Android-first quality profile: reduce GPU fill-rate and shadow cost on phones,
+ // while preserving the higher-quality desktop preview.
+const isCompactDevice = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
+const renderer = new THREE.WebGLRenderer({ antialias: !isCompactDevice, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompactDevice ? 1.25 : 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = isCompactDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 viewport.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2));
-const keyLight = new THREE.DirectionalLight(0xffffff, 2);
-keyLight.position.set(3, 5, 4);
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x46536a, 1.65));
+const keyLight = new THREE.DirectionalLight(0xffe2bd, 2.4);
+keyLight.position.set(3, 6, 4);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(isCompactDevice ? 512 : 1024, isCompactDevice ? 512 : 1024);
+keyLight.shadow.camera.left = -5;
+keyLight.shadow.camera.right = 5;
+keyLight.shadow.camera.top = 5;
+keyLight.shadow.camera.bottom = -5;
+keyLight.shadow.camera.near = 0.5;
+keyLight.shadow.camera.far = 18;
+keyLight.shadow.bias = -0.00015;
+keyLight.shadow.normalBias = 0.025;
+keyLight.shadow.radius = 4;
 scene.add(keyLight);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ color: 0x263449, roughness: 0.9 }));
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.03;
+floor.receiveShadow = true;
 scene.add(floor);
 const humanoidRig = createHumanoidRig();
 const placeholder = humanoidRig.root;
+placeholder.traverse((node) => {
+  if (node instanceof THREE.Mesh) {
+    node.castShadow = true;
+    node.receiveShadow = true;
+  }
+});
 let activeCharacterVisual: THREE.Object3D = placeholder;
 let characterMixer: THREE.AnimationMixer | null = null;
 let characterAction: THREE.AnimationAction | null = null;
+let characterMotionRetargeter: HumanoidMotionRetargeter | null = null;
+let activeMotionPose = sampleNaturalMotion("neutral", 0, 0);
 const animationClock = new THREE.Clock();
 scene.add(placeholder);
 const objectNodes = new Map<string, THREE.Group>();
@@ -158,6 +190,8 @@ function syncSceneObjects() {
       opacity: entity.materialOverride?.opacity ?? (asset.material === "glass" ? 0.55 : 1)
     });
     const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     if (asset.geometry === "plane") mesh.rotation.x = -Math.PI / 2;
     if (asset.geometry === "sphere" || asset.geometry === "cylinder" || asset.geometry === "cone") {
       mesh.scale.set(asset.size.x, asset.size.y, asset.size.z);
@@ -180,9 +214,16 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 resize();
-renderer.setAnimationLoop(() => {
+let lastRenderAt = 0;
+const mobileFrameInterval = 1000 / 30;
+renderer.setAnimationLoop((timestamp) => {
+  // Do not spend battery rendering a hidden tab; cap compact devices at 30 FPS.
+  if (document.visibilityState === "hidden") return;
+  if (isCompactDevice && timestamp - lastRenderAt < mobileFrameInterval) return;
+  lastRenderAt = timestamp;
   const delta = Math.min(animationClock.getDelta(), 0.05);
   characterMixer?.update(delta);
+  characterMotionRetargeter?.apply(activeMotionPose);
   renderer.render(scene, camera);
 });
 
@@ -227,17 +268,36 @@ function applyFrame(nextFrame: number) {
     target.position.set(safePosition.x, safePosition.y, safePosition.z);
     target.rotation.set(rotation.x, rotation.y, rotation.z);
     target.scale.set(scale.x, scale.y, scale.z);
-    if (entity.kind === "character" && target === placeholder) {
-      const moving = project.timeline.keyframes.some((key) => key.entityId === entity.id && key.property === "position");
-      const gait = moving ? Math.sin((frame / project.timeline.fps) * Math.PI * 5) * 0.48 : 0;
-      humanoidRig.leftArm.rotation.z = gait * 0.7;
-      humanoidRig.rightArm.rotation.z = -gait * 0.7;
-      // Small wrist counter-rotation keeps the hands from looking rigid while walking.
-      humanoidRig.leftHand.rotation.z = -gait * 0.16;
-      humanoidRig.rightHand.rotation.z = gait * 0.16;
-      humanoidRig.leftLeg.rotation.z = -gait;
-      humanoidRig.rightLeg.rotation.z = gait;
-      humanoidRig.head.rotation.y = Math.sin(frame / project.timeline.fps * 1.8) * 0.035;
+    if (entity.kind === "character") {
+      const travel = sampleTravelMotion(project.timeline, entity.id, frame);
+      const profile = project.characterProfiles.find((item) => item.id === entity.characterId);
+      const motion = sampleNaturalMotion(
+        profile?.motionStyle ?? "neutral",
+        travel.phase,
+        travel.intensity
+      );
+      activeMotionPose = motion;
+      if (target === placeholder) {
+        humanoidRig.leftArm.rotation.z = motion.leftArm;
+        humanoidRig.rightArm.rotation.z = motion.rightArm;
+        humanoidRig.leftForearm.rotation.z = -motion.leftElbow;
+        humanoidRig.rightForearm.rotation.z = -motion.rightElbow;
+        humanoidRig.leftHand.rotation.z = motion.leftHand;
+        humanoidRig.rightHand.rotation.z = motion.rightHand;
+        humanoidRig.leftLeg.rotation.z = motion.leftLeg;
+        humanoidRig.rightLeg.rotation.z = motion.rightLeg;
+        humanoidRig.leftShin.rotation.z = -motion.leftKnee;
+        humanoidRig.rightShin.rotation.z = -motion.rightKnee;
+        humanoidRig.leftFoot.rotation.z = motion.leftFootLift + motion.leftFootRoll;
+        humanoidRig.rightFoot.rotation.z = motion.rightFootLift + motion.rightFootRoll;
+        humanoidRig.head.rotation.y = motion.headYaw;
+        humanoidRig.head.rotation.x = motion.headPitch;
+        humanoidRig.leftArm.rotation.x = motion.shoulderLift;
+        humanoidRig.rightArm.rotation.x = -motion.shoulderLift;
+        target.rotation.z += motion.torsoLean + motion.chestYaw;
+      }
+      target.position.y += motion.bodyBob;
+      target.rotation.y += motion.hipSway + motion.hipYaw;
     }
   }
   scrubber.value = String(Math.round(frame));
@@ -398,6 +458,7 @@ characterModelForm.addEventListener("submit", async (event) => {
     const imported = await loadCharacterModel(file);
     if (activeCharacterVisual !== placeholder) scene.remove(activeCharacterVisual);
     activeCharacterVisual = imported.root;
+    characterMotionRetargeter = imported.hasSkinnedMesh ? new HumanoidMotionRetargeter(imported.root) : null;
     scene.add(activeCharacterVisual);
     characterMixer = imported.animations.length ? new THREE.AnimationMixer(imported.root) : null;
     characterAction = characterMixer && imported.animations[0]
@@ -406,7 +467,9 @@ characterModelForm.addEventListener("submit", async (event) => {
     selectedEntityId = selectedCharacter.id;
     stopPlayback();
     applyFrame(frame);
-    const rigText = imported.hasSkinnedMesh ? "skeleton/skin terdeteksi" : "mesh statis (belum ada skeleton)";
+    const rigText = imported.hasSkinnedMesh
+      ? `skeleton/skin terdeteksi · ${characterMotionRetargeter?.mappedBoneCount ?? 0} tulang humanoid dikenali`
+      : "mesh statis (belum ada skeleton)";
     const motionText = imported.animations.length ? imported.animations.length + " klip animasi" : "belum ada klip animasi";
     status.textContent = "Model terpasang: " + imported.meshCount + " mesh, tinggi dinormalisasi " + imported.height + " m, " + rigText + ", " + motionText + ".";
     $("#feedback").textContent = "Model 3D berhasil dipasang pada karakter terpilih. Gerakan bawaan model akan mengikuti tombol Putar jika tersedia.";
@@ -429,7 +492,8 @@ characterForm.addEventListener("submit", (event) => {
       hair: String(data.get("hair") ?? ""),
       eyes: String(data.get("eyes") ?? ""),
       style: String(data.get("style") ?? ""),
-      visualStyle: String(data.get("visualStyle") ?? "")
+      visualStyle: String(data.get("visualStyle") ?? ""),
+      motionStyle: String(data.get("motionStyle") ?? "neutral") as "feminine" | "masculine" | "neutral"
     });
     project = addCharacterProfile(project, profile);
     project = { ...project, scene: addEntity(project.scene, { name: profile.displayName, kind: "character", characterId: profile.id }) };

@@ -1,0 +1,36 @@
+name: PUDIMAX Engine CI
+
+on:
+  pull_request:
+    paths:
+      - "engine/**"
+      - ".github/workflows/engine-ci.yml"
+  push:
+    branches:
+      - "feature/natural-motion-profiles"
+    paths:
+      - "engine/**"
+      - ".github/workflows/engine-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        working-directory: engine
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+      - name: Run engine tests
+        working-directory: engine
+        run: npm test
+      - name: Type-check and build preview
+        working-directory: engine
+        run: npm run build
