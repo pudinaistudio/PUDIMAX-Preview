@@ -10,6 +10,7 @@ interface BoneBinding {
   bone: THREE.Bone;
   role: BoneRole;
   axis: THREE.Vector3;
+  secondaryAxis: THREE.Vector3;
   previous: THREE.Quaternion;
 }
 
@@ -66,7 +67,7 @@ export class HumanoidMotionRetargeter {
         const axis = configuredAxis?.lengthSq()
           ? configuredAxis.clone().normalize()
           : defaultAxis(role);
-        this.bindings.push({ bone: node, role, axis, previous: new THREE.Quaternion() });
+        this.bindings.push({ bone: node, role, axis, secondaryAxis: new THREE.Vector3(0, 1, 0), previous: new THREE.Quaternion() });
       }
     });
   }
@@ -79,6 +80,7 @@ export class HumanoidMotionRetargeter {
     for (const binding of this.bindings) {
       binding.bone.quaternion.multiply(binding.previous.clone().invert());
       let angle = 0;
+      let secondaryAngle = 0;
       switch (binding.role) {
         case "hips": angle = pose.hipYaw; break;
         case "leftArm": angle = pose.leftArm * 0.72; break;
@@ -92,11 +94,12 @@ export class HumanoidMotionRetargeter {
         case "leftFoot": angle = pose.leftFootLift + pose.leftFootRoll; break;
         case "rightFoot": angle = pose.rightFootLift + pose.rightFootRoll; break;
         case "spine": angle = pose.torsoLean * 0.35; break;
-        case "chest": angle = pose.torsoLean * 0.65 + pose.chestYaw; break;
+        case "chest": angle = pose.torsoLean * 0.65; secondaryAngle = pose.chestYaw; break;
         case "neck": angle = pose.headYaw * 0.35; break;
-        case "head": angle = pose.headYaw * 0.65 + pose.headPitch; break;
+        case "head": angle = pose.headYaw * 0.65; secondaryAngle = pose.headPitch; break;
       }
       const next = new THREE.Quaternion().setFromAxisAngle(binding.axis, angle);
+      if (secondaryAngle !== 0) next.multiply(new THREE.Quaternion().setFromAxisAngle(binding.secondaryAxis, secondaryAngle));
       binding.bone.quaternion.multiply(next);
       binding.previous.copy(next);
     }
