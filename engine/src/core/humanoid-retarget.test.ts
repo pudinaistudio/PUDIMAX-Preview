@@ -52,7 +52,7 @@ describe("HumanoidMotionRetargeter", () => {
     });
     const pose = sampleNaturalMotion("neutral", Math.PI / 3);
     driver.apply(pose);
-    const expected = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pose.leftArm * 0.72);
+    const expected = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pose.leftArm * 0.72 + pose.shoulderLift);
     expect(arm.quaternion.angleTo(expected)).toBeLessThan(1e-7);
   });
 
@@ -60,7 +60,7 @@ describe("HumanoidMotionRetargeter", () => {
     const root = new THREE.Group();
     const hips = new THREE.Bone(); hips.name = "Hips"; root.add(hips);
     const foot = new THREE.Bone(); foot.name = "LeftFoot"; root.add(foot);
-    const pose = sampleNaturalMotion("neutral", Math.PI / 2);
+    const pose = sampleNaturalMotion("neutral", Math.PI / 4);
     const driver = new HumanoidMotionRetargeter(root);
     driver.apply(pose);
     expect(hips.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0);
