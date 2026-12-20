@@ -1,4 +1,4 @@
-import type { AnimationTimeline, Vector3 } from "./types";
+import type { AnimationTimeline } from "./types";
 
 export interface TravelMotionSample {
   phase: number;
