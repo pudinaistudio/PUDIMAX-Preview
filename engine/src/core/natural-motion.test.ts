@@ -20,6 +20,7 @@ describe("sampleNaturalMotion", () => {
     expect(feminine.hipSway).not.toBe(masculine.hipSway);
     expect(Math.abs(feminine.hipSway)).toBeLessThan(0.1);
     expect(Math.abs(masculine.hipSway)).toBeLessThan(0.1);
+    expect(Math.abs(feminine.chestYaw)).toBeLessThan(0.04);
   });
 
   it("is periodic across a complete stride cycle", () => {
@@ -38,6 +39,16 @@ describe("sampleNaturalMotion", () => {
     expect(leftSwing.rightKnee).toBeCloseTo(0, 10);
     expect(rightSwing.rightKnee).toBeGreaterThan(0);
     expect(rightSwing.rightFootLift).toBeGreaterThan(0);
+  });
+
+  it("adds subtle counter-rotation, head stabilization, and alternating foot roll", () => {
+    const left = sampleNaturalMotion("neutral", Math.PI / 2);
+    const right = sampleNaturalMotion("neutral", Math.PI * 1.5);
+    expect(left.hipYaw).toBeGreaterThan(0);
+    expect(left.chestYaw).toBeLessThan(0);
+    expect(left.headPitch).toBeLessThanOrEqual(0);
+    expect(left.leftFootRoll).not.toBeCloseTo(right.leftFootRoll, 4);
+    expect(Math.abs(left.shoulderLift)).toBeLessThan(0.02);
   });
 
   it("clamps extreme intensity to a safe range", () => {
