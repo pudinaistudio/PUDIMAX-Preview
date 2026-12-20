@@ -3,9 +3,13 @@ import type { NaturalMotionPose } from "./natural-motion";
 
 type BoneRole = "leftArm" | "rightArm" | "leftForearm" | "rightForearm" | "leftLeg" | "rightLeg" | "leftShin" | "rightShin" | "leftFoot" | "rightFoot" | "spine" | "chest" | "neck" | "head";
 
+/** Optional per-rig local rotation axes for skeletons with different rest orientations. */
+export type HumanoidBoneAxes = Partial<Record<BoneRole, THREE.Vector3>>;
+
 interface BoneBinding {
   bone: THREE.Bone;
   role: BoneRole;
+  axis: THREE.Vector3;
   previous: THREE.Quaternion;
 }
 
@@ -38,19 +42,31 @@ function roleFor(name: string): BoneRole | null {
   return null;
 }
 
+function defaultAxis(role: BoneRole): THREE.Vector3 {
+  return role === "neck" || role === "head"
+    ? new THREE.Vector3(0, 1, 0)
+    : new THREE.Vector3(1, 0, 0);
+}
+
 /**
  * Adds a conservative procedural walk layer to common humanoid GLB skeleton names.
- * The previous layer is removed before each sample, so repeated scrubbing never accumulates rotation.
- * Unknown skeleton conventions are left untouched.
+ * A caller can override local rotation axes for a rig whose bone rest orientation differs
+ * from the common convention. The previous layer is removed before each sample.
  */
 export class HumanoidMotionRetargeter {
   private readonly bindings: BoneBinding[] = [];
 
-  constructor(root: THREE.Object3D) {
+  constructor(root: THREE.Object3D, axes: HumanoidBoneAxes = {}) {
     root.traverse((node) => {
       if (!(node instanceof THREE.Bone)) return;
       const role = roleFor(node.name);
-      if (role) this.bindings.push({ bone: node, role, previous: new THREE.Quaternion() });
+      if (role) {
+        const configuredAxis = axes[role];
+        const axis = configuredAxis?.lengthSq()
+          ? configuredAxis.clone().normalize()
+          : defaultAxis(role);
+        this.bindings.push({ bone: node, role, axis, previous: new THREE.Quaternion() });
+      }
     });
   }
 
@@ -59,13 +75,9 @@ export class HumanoidMotionRetargeter {
   }
 
   apply(pose: NaturalMotionPose): void {
-    const identity = new THREE.Quaternion();
-    const axisX = new THREE.Vector3(1, 0, 0);
-    const axisY = new THREE.Vector3(0, 1, 0);
     for (const binding of this.bindings) {
       binding.bone.quaternion.multiply(binding.previous.clone().invert());
       let angle = 0;
-      let axis = axisX;
       switch (binding.role) {
         case "leftArm": angle = pose.leftArm * 0.72; break;
         case "rightArm": angle = pose.rightArm * 0.72; break;
@@ -79,10 +91,10 @@ export class HumanoidMotionRetargeter {
         case "rightFoot": angle = pose.rightFootLift; break;
         case "spine": angle = pose.torsoLean * 0.35; break;
         case "chest": angle = pose.torsoLean * 0.65; break;
-        case "neck": angle = pose.headYaw * 0.35; axis = axisY; break;
-        case "head": angle = pose.headYaw * 0.65; axis = axisY; break;
+        case "neck": angle = pose.headYaw * 0.35; break;
+        case "head": angle = pose.headYaw * 0.65; break;
       }
-      const next = identity.clone().setFromAxisAngle(axis, angle);
+      const next = new THREE.Quaternion().setFromAxisAngle(binding.axis, angle);
       binding.bone.quaternion.multiply(next);
       binding.previous.copy(next);
     }
