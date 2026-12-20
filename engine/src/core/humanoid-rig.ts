@@ -13,7 +13,7 @@ export interface HumanoidRig {
 
 function joint(radius: number, color: number): THREE.Mesh {
   return new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 12, 10),
+    new THREE.SphereGeometry(radius, 20, 14),
     new THREE.MeshStandardMaterial({ color, roughness: 0.72 })
   );
 }
@@ -21,7 +21,7 @@ function joint(radius: number, color: number): THREE.Mesh {
 function limb(length: number, radius: number, color: number): THREE.Group {
   const pivot = new THREE.Group();
   const mesh = new THREE.Mesh(
-    new THREE.CapsuleGeometry(radius, Math.max(0.05, length - radius * 2), 4, 8),
+    new THREE.CapsuleGeometry(radius, Math.max(0.05, length - radius * 2), 8, 12),
     new THREE.MeshStandardMaterial({ color, roughness: 0.72 })
   );
   mesh.position.y = -length / 2;
@@ -85,7 +85,7 @@ export function createHumanoidRig(): HumanoidRig {
 
   const head = new THREE.Group();
   const skull = new THREE.Mesh(
-    new THREE.SphereGeometry(0.29, 24, 18),
+    new THREE.SphereGeometry(0.29, 32, 24),
     new THREE.MeshStandardMaterial({ color: skin, roughness: 0.78 })
   );
   skull.scale.set(0.88, 1.08, 0.92);
@@ -93,18 +93,43 @@ export function createHumanoidRig(): HumanoidRig {
   head.add(skull);
 
   const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.3, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    new THREE.SphereGeometry(0.3, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.58),
     new THREE.MeshStandardMaterial({ color: 0x68452f, roughness: 0.9 })
   );
   hair.position.y = 0.2;
   hair.scale.set(1.02, 1.15, 1.02);
   head.add(hair);
+  const backHair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.255, 24, 18),
+    new THREE.MeshStandardMaterial({ color: 0x68452f, roughness: 0.88 })
+  );
+  backHair.scale.set(1.08, 1.18, 0.92);
+  backHair.position.set(0, -0.035, -0.105);
+  head.add(backHair);
+  for (const x of [-0.235, 0.235]) {
+    const sideLock = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.055, 0.24, 6, 10),
+      new THREE.MeshStandardMaterial({ color: 0x68452f, roughness: 0.86 })
+    );
+    sideLock.position.set(x, -0.08, 0.055);
+    sideLock.rotation.z = x < 0 ? -0.12 : 0.12;
+    head.add(sideLock);
+  }
 
-  const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x4b3327, roughness: 0.35 });
+  const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xfff5ed, roughness: 0.28 });
+  const irisMaterial = new THREE.MeshStandardMaterial({ color: 0x70452d, roughness: 0.3 });
+  const pupilMaterial = new THREE.MeshStandardMaterial({ color: 0x211711, roughness: 0.22 });
   for (const x of [-0.105, 0.105]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), eyeMaterial);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 20, 14), eyeWhite);
+    eye.scale.set(1.0, 0.78, 0.58);
     eye.position.set(x, 0.14, 0.25);
     head.add(eye);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.027, 16, 12), irisMaterial);
+    iris.position.set(x, 0.14, 0.278);
+    head.add(iris);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10), pupilMaterial);
+    pupil.position.set(x, 0.14, 0.297);
+    head.add(pupil);
   }
   head.position.y = 1.56;
   root.add(head);
@@ -148,6 +173,14 @@ export function createHumanoidRig(): HumanoidRig {
     leg.add(foot);
   }
   root.add(leftLeg, rightLeg);
+
+  // Every visible part participates in soft key-light shadows.
+  root.traverse((node) => {
+    if (node instanceof THREE.Mesh) {
+      node.castShadow = true;
+      node.receiveShadow = true;
+    }
+  });
 
   return { root, leftArm, rightArm, leftHand, rightHand, leftLeg, rightLeg, head };
 }
