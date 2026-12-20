@@ -131,14 +131,14 @@ export function createHumanoidRig(): HumanoidRig {
   rightArm.add(rightHand);
   root.add(leftArm, rightArm);
 
-  const leftLeg = limb(0.39, 0.13, dark);
+  const leftLeg = limb(0.32, 0.13, dark);
   leftLeg.position.set(-0.16, 0.62, 0);
   const rightLeg = limb(0.39, 0.13, dark);
   rightLeg.position.set(0.16, 0.62, 0);
-  const leftShin = limb(0.38, 0.105, dark);
+  const leftShin = limb(0.26, 0.105, dark);
   const rightShin = limb(0.38, 0.105, dark);
-  leftShin.position.y = -0.38;
-  rightShin.position.y = -0.38;
+  leftShin.position.y = -0.32;
+  rightShin.position.y = -0.32;
   const leftFoot = new THREE.Group();
   const rightFoot = new THREE.Group();
   for (const footGroup of [leftFoot, rightFoot]) {
@@ -146,11 +146,11 @@ export function createHumanoidRig(): HumanoidRig {
       new THREE.BoxGeometry(0.23, 0.13, 0.36),
       new THREE.MeshStandardMaterial({ color: dark, roughness: 0.78 })
     );
-    shoe.position.set(0, -0.055, 0.09);
+    shoe.position.set(0, 0.025, 0.09);
     footGroup.add(shoe);
   }
-  leftFoot.position.y = -0.38;
-  rightFoot.position.y = -0.38;
+  leftFoot.position.y = -0.26;
+  rightFoot.position.y = -0.26;
   leftShin.add(leftFoot);
   rightShin.add(rightFoot);
   leftLeg.add(joint(0.14, outfit), leftShin);
