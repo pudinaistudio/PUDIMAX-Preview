@@ -106,12 +106,49 @@ export function createHumanoidRig(): HumanoidRig {
   hair.scale.set(1.02, 1.15, 1.02);
   head.add(hair);
 
-  const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0x4b3327, roughness: 0.35 });
+  // Layered eyes and a small curved smile give the temporary rig readable expression.
+  const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xfff8ed, roughness: 0.32 });
+  const irisMaterial = new THREE.MeshStandardMaterial({ color: 0x76513b, roughness: 0.28 });
+  const pupilMaterial = new THREE.MeshStandardMaterial({ color: 0x211a19, roughness: 0.2 });
+  const glintMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const browMaterial = new THREE.MeshStandardMaterial({ color: 0x68452f, roughness: 0.85 });
   for (const x of [-0.105, 0.105]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), eyeMaterial);
-    eye.position.set(x, 0.14, 0.25);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), eyeWhite);
+    eye.scale.set(1, 1.12, 0.62);
+    eye.position.set(x, 0.14, 0.247);
     head.add(eye);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.027, 14, 10), irisMaterial);
+    iris.scale.z = 0.48;
+    iris.position.set(x, 0.137, 0.278);
+    head.add(iris);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), pupilMaterial);
+    pupil.scale.z = 0.45;
+    pupil.position.set(x, 0.137, 0.29);
+    head.add(pupil);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 6), glintMaterial);
+    glint.position.set(x - 0.008, 0.15, 0.297);
+    head.add(glint);
+    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.055, 3, 6), browMaterial);
+    brow.position.set(x, 0.215, 0.245);
+    brow.rotation.z = x < 0 ? -0.12 : 0.12;
+    head.add(brow);
   }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshStandardMaterial({ color: 0xb98269, roughness: 0.7 }));
+  nose.scale.set(0.72, 0.8, 0.55);
+  nose.position.set(0, 0.075, 0.274);
+  head.add(nose);
+  const smileCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.055, 0.018, 0.265),
+    new THREE.Vector3(-0.028, 0.002, 0.282),
+    new THREE.Vector3(0, -0.003, 0.286),
+    new THREE.Vector3(0.028, 0.002, 0.282),
+    new THREE.Vector3(0.055, 0.018, 0.265)
+  ]);
+  const smile = new THREE.Mesh(
+    new THREE.TubeGeometry(smileCurve, 12, 0.006, 5, false),
+    new THREE.MeshStandardMaterial({ color: 0x75433f, roughness: 0.65 })
+  );
+  head.add(smile);
   head.position.y = 1.56;
   root.add(head);
 
