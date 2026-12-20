@@ -276,10 +276,13 @@ function applyFrame(nextFrame: number) {
         humanoidRig.leftLeg.rotation.z = motion.leftLeg;
         humanoidRig.rightLeg.rotation.z = motion.rightLeg;
         humanoidRig.head.rotation.y = motion.headYaw;
-        target.rotation.z += motion.torsoLean;
+        humanoidRig.head.rotation.x = motion.headPitch;
+        humanoidRig.leftArm.rotation.x = motion.shoulderLift;
+        humanoidRig.rightArm.rotation.x = -motion.shoulderLift;
+        target.rotation.z += motion.torsoLean + motion.chestYaw;
       }
       target.position.y += motion.bodyBob;
-      target.rotation.y += motion.hipSway;
+      target.rotation.y += motion.hipSway + motion.hipYaw;
     }
   }
   scrubber.value = String(Math.round(frame));
