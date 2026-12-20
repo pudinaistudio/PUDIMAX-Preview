@@ -275,6 +275,10 @@ function applyFrame(nextFrame: number) {
         humanoidRig.rightHand.rotation.z = motion.rightHand;
         humanoidRig.leftLeg.rotation.z = motion.leftLeg;
         humanoidRig.rightLeg.rotation.z = motion.rightLeg;
+        humanoidRig.leftShin.rotation.z = -motion.leftKnee;
+        humanoidRig.rightShin.rotation.z = -motion.rightKnee;
+        humanoidRig.leftFoot.rotation.z = motion.leftFootLift + motion.leftFootRoll;
+        humanoidRig.rightFoot.rotation.z = motion.rightFootLift + motion.rightFootRoll;
         humanoidRig.head.rotation.y = motion.headYaw;
         humanoidRig.head.rotation.x = motion.headPitch;
         humanoidRig.leftArm.rotation.x = motion.shoulderLift;
