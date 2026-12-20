@@ -83,8 +83,8 @@ export class HumanoidMotionRetargeter {
       let secondaryAngle = 0;
       switch (binding.role) {
         case "hips": angle = pose.hipYaw; break;
-        case "leftArm": angle = pose.leftArm * 0.72; break;
-        case "rightArm": angle = pose.rightArm * 0.72; break;
+        case "leftArm": angle = pose.leftArm * 0.72 + pose.shoulderLift; break;
+        case "rightArm": angle = pose.rightArm * 0.72 - pose.shoulderLift; break;
         case "leftForearm": angle = Math.max(0, pose.leftArm) * 0.18; break;
         case "rightForearm": angle = Math.max(0, pose.rightArm) * 0.18; break;
         case "leftLeg": angle = pose.leftLeg * 0.82; break;
