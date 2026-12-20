@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { NaturalMotionPose } from "./natural-motion";
 
-type BoneRole = "leftArm" | "rightArm" | "leftForearm" | "rightForearm" | "leftLeg" | "rightLeg" | "leftShin" | "rightShin" | "leftFoot" | "rightFoot" | "spine" | "chest" | "neck" | "head";
+type BoneRole = "hips" | "leftArm" | "rightArm" | "leftForearm" | "rightForearm" | "leftLeg" | "rightLeg" | "leftShin" | "rightShin" | "leftFoot" | "rightFoot" | "spine" | "chest" | "neck" | "head";
 
 /** Optional per-rig local rotation axes for skeletons with different rest orientations. */
 export type HumanoidBoneAxes = Partial<Record<BoneRole, THREE.Vector3>>;
@@ -22,6 +22,7 @@ const NAME_ALIASES: Record<BoneRole, string[]> = {
   rightLeg: ["rightupleg", "thigh_r", "thighr", "rightthigh", "rightupperleg", "rupleg", "rthigh"],
   leftShin: ["leftleg", "calf_l", "calfl", "leftcalf", "leftlowerleg", "shinl", "lcalf", "llowerleg"],
   rightShin: ["rightleg", "calf_r", "calfr", "rightcalf", "rightlowerleg", "shinr", "rcalf", "rlowerleg"],
+  hips: ["hips", "pelvis", "hip"],
   leftFoot: ["leftfoot", "foot_l", "footl", "lfoot"],
   rightFoot: ["rightfoot", "foot_r", "footr", "rfoot"],
   spine: ["spine", "spine1", "spine_01"],
@@ -43,7 +44,7 @@ function roleFor(name: string): BoneRole | null {
 }
 
 function defaultAxis(role: BoneRole): THREE.Vector3 {
-  return role === "neck" || role === "head"
+  return role === "neck" || role === "head" || role === "hips"
     ? new THREE.Vector3(0, 1, 0)
     : new THREE.Vector3(1, 0, 0);
 }
@@ -79,6 +80,7 @@ export class HumanoidMotionRetargeter {
       binding.bone.quaternion.multiply(binding.previous.clone().invert());
       let angle = 0;
       switch (binding.role) {
+        case "hips": angle = pose.hipYaw; break;
         case "leftArm": angle = pose.leftArm * 0.72; break;
         case "rightArm": angle = pose.rightArm * 0.72; break;
         case "leftForearm": angle = Math.max(0, pose.leftArm) * 0.18; break;
@@ -87,12 +89,12 @@ export class HumanoidMotionRetargeter {
         case "rightLeg": angle = pose.rightLeg * 0.82; break;
         case "leftShin": angle = -pose.leftKnee; break;
         case "rightShin": angle = -pose.rightKnee; break;
-        case "leftFoot": angle = pose.leftFootLift; break;
-        case "rightFoot": angle = pose.rightFootLift; break;
+        case "leftFoot": angle = pose.leftFootLift + pose.leftFootRoll; break;
+        case "rightFoot": angle = pose.rightFootLift + pose.rightFootRoll; break;
         case "spine": angle = pose.torsoLean * 0.35; break;
-        case "chest": angle = pose.torsoLean * 0.65; break;
+        case "chest": angle = pose.torsoLean * 0.65 + pose.chestYaw; break;
         case "neck": angle = pose.headYaw * 0.35; break;
-        case "head": angle = pose.headYaw * 0.65; break;
+        case "head": angle = pose.headYaw * 0.65 + pose.headPitch; break;
       }
       const next = new THREE.Quaternion().setFromAxisAngle(binding.axis, angle);
       binding.bone.quaternion.multiply(next);
