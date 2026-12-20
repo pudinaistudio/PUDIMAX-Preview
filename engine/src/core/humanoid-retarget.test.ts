@@ -29,6 +29,33 @@ describe("HumanoidMotionRetargeter", () => {
     expect(arm.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-7);
   });
 
+  it("preserves a model's original rest rotation after reset", () => {
+    const root = new THREE.Group();
+    const arm = new THREE.Bone();
+    arm.name = "LeftUpperArm";
+    arm.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.4);
+    root.add(arm);
+    const rest = arm.quaternion.clone();
+    const driver = new HumanoidMotionRetargeter(root);
+    driver.apply(sampleNaturalMotion("neutral", 0.8));
+    driver.reset();
+    expect(arm.quaternion.angleTo(rest)).toBeLessThan(1e-7);
+  });
+
+  it("allows per-rig local axis calibration", () => {
+    const root = new THREE.Group();
+    const arm = new THREE.Bone();
+    arm.name = "LeftUpperArm";
+    root.add(arm);
+    const driver = new HumanoidMotionRetargeter(root, {
+      leftArm: new THREE.Vector3(0, 1, 0)
+    });
+    const pose = sampleNaturalMotion("neutral", Math.PI / 3);
+    driver.apply(pose);
+    const expected = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pose.leftArm * 0.72);
+    expect(arm.quaternion.angleTo(expected)).toBeLessThan(1e-7);
+  });
+
   it("leaves unknown skeleton naming conventions untouched", () => {
     const root = new THREE.Group();
     const bone = new THREE.Bone();
@@ -49,5 +76,4 @@ describe("HumanoidMotionRetargeter", () => {
     });
     expect(new HumanoidMotionRetargeter(root).mappedBoneCount).toBe(4);
   });
-
 });
