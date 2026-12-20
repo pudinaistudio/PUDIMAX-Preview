@@ -10,6 +10,17 @@ describe("createHumanoidRig", () => {
     expect(rig.rightFoot.parent).toBe(rig.rightShin);
   });
 
+  it("builds independently articulated elbows and attaches hands to forearms", () => {
+    const rig = createHumanoidRig();
+    expect(rig.leftForearm.parent).toBe(rig.leftArm);
+    expect(rig.rightForearm.parent).toBe(rig.rightArm);
+    expect(rig.leftHand.parent).toBe(rig.leftForearm);
+    expect(rig.rightHand.parent).toBe(rig.rightForearm);
+    rig.leftForearm.rotation.z = -0.2;
+    rig.rightForearm.rotation.z = -0.1;
+    expect(rig.leftForearm.rotation.z).not.toBe(rig.rightForearm.rotation.z);
+  });
+
   it("keeps both feet as independently rotatable pivots", () => {
     const rig = createHumanoidRig();
     rig.leftFoot.rotation.z = 0.12;
