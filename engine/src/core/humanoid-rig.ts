@@ -115,6 +115,7 @@ export function createHumanoidRig(): HumanoidRig {
   for (const x of [-0.105, 0.105]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), eyeWhite);
     eye.scale.set(1, 1.12, 0.62);
+    eye.name = x < 0 ? "EyeWhite_L" : "EyeWhite_R";
     eye.position.set(x, 0.14, 0.247);
     head.add(eye);
     const iris = new THREE.Mesh(new THREE.SphereGeometry(0.027, 14, 10), irisMaterial);
@@ -148,6 +149,7 @@ export function createHumanoidRig(): HumanoidRig {
     new THREE.TubeGeometry(smileCurve, 12, 0.006, 5, false),
     new THREE.MeshStandardMaterial({ color: 0x75433f, roughness: 0.65 })
   );
+  smile.name = "FacialSmile";
   head.add(smile);
   head.position.y = 1.56;
   root.add(head);
