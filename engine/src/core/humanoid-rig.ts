@@ -8,6 +8,10 @@ export interface HumanoidRig {
   rightHand: THREE.Group;
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
+  leftShin: THREE.Group;
+  rightShin: THREE.Group;
+  leftFoot: THREE.Group;
+  rightFoot: THREE.Group;
   head: THREE.Group;
 }
 
@@ -127,27 +131,33 @@ export function createHumanoidRig(): HumanoidRig {
   rightArm.add(rightHand);
   root.add(leftArm, rightArm);
 
-  const leftLeg = limb(0.72, 0.13, dark);
+  const leftLeg = limb(0.39, 0.13, dark);
   leftLeg.position.set(-0.16, 0.62, 0);
-  const rightLeg = limb(0.72, 0.13, dark);
+  const rightLeg = limb(0.39, 0.13, dark);
   rightLeg.position.set(0.16, 0.62, 0);
-  for (const leg of [leftLeg, rightLeg]) {
-    const hip = joint(0.14, outfit);
-    leg.add(hip);
-    const knee = joint(0.115, dark);
-    knee.position.y = -0.39;
-    leg.add(knee);
-    const ankle = joint(0.075, dark);
-    ankle.position.y = -0.66;
-    leg.add(ankle);
-    const foot = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.12, 0.34),
-      new THREE.MeshStandardMaterial({ color: dark, roughness: 0.8 })
+  const leftShin = limb(0.38, 0.105, dark);
+  const rightShin = limb(0.38, 0.105, dark);
+  leftShin.position.y = -0.38;
+  rightShin.position.y = -0.38;
+  const leftFoot = new THREE.Group();
+  const rightFoot = new THREE.Group();
+  for (const footGroup of [leftFoot, rightFoot]) {
+    const shoe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.23, 0.13, 0.36),
+      new THREE.MeshStandardMaterial({ color: dark, roughness: 0.78 })
     );
-    foot.position.set(0, -0.54, 0.09);
-    leg.add(foot);
+    shoe.position.set(0, -0.055, 0.09);
+    footGroup.add(shoe);
   }
+  leftFoot.position.y = -0.38;
+  rightFoot.position.y = -0.38;
+  leftShin.add(leftFoot);
+  rightShin.add(rightFoot);
+  leftLeg.add(joint(0.14, outfit), leftShin);
+  rightLeg.add(joint(0.14, outfit), rightShin);
+  leftShin.add(joint(0.085, dark));
+  rightShin.add(joint(0.085, dark));
   root.add(leftLeg, rightLeg);
 
-  return { root, leftArm, rightArm, leftHand, rightHand, leftLeg, rightLeg, head };
+  return { root, leftArm, rightArm, leftHand, rightHand, leftLeg, rightLeg, leftShin, rightShin, leftFoot, rightFoot, head };
 }
